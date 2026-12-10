@@ -13,7 +13,7 @@ Example: https://theboysff.duckdns.org
 - **Record Book:** highest and lowest scores, blowouts, closest games, streaks.
 - **Players:** best player games, each manager's top players, best and worst draft picks, best drafters.
 - **Trades:** most lopsided trades, trade records, every trade.
-- **Rivalries:** head-to-head records between any two managers.
+- **Rivalries:** head-to-head records between any two managers, and optional rivalry groups.
 - **Drafts:** every draft board with grades, or one manager's draft pick by pick.
 
 The Players and Trades tabs, and draft grades, appear once you've collected lineups and trades.
@@ -114,6 +114,7 @@ Anyone left out shows up as a separate manager. The same file also merges a nick
 | `data/league.json` | `name` | League name shown on the site |
 | `data/league.json` | `yahoo`, `sleeper` | Years each platform covers, as above |
 | `data/league.json` | `prefer` | Platform that wins a year both have |
+| `data/league.json` | `rivalryGroups` | Groups of managers ranked against each other on the Rivalries tab ([details](#rivalry-groups)) |
 | `data/managers.json` | | Merges names across platforms and seasons |
 | `data/keepers.json` | | Keepers the platform missed, by year ([details](#fixing-keepers)) |
 | Environment | `SITE_OUT` | Folder to write the page to (default `data/site`) |
@@ -125,6 +126,16 @@ Anyone left out shows up as a separate manager. The same file also merges a nick
 - **Draft grades:** each pick is compared with what picks at that spot at that position have scored in your league (the 12th WR claimed, say). A draft's grade is those differences added up, measured against every draft in league history, so a strong year can have several A's and a weak one none. Keepers aren't graded.
 - **Trade winners** are the side whose new players scored more for them over the rest of that season. Draft picks are listed but not scored.
 - **Keepers** come from the platform: Sleeper always marks them, and Yahoo marks them with an icon on its draft results. For a Yahoo season with no marks at all, the site guesses from the league's other seasons: late-round picks of players the manager ended the year before with, up to the usual number per team.
+
+### Rivalry groups
+
+A group of two or more managers ranked against each other, set in `data/league.json` with a title and the managers as the site shows them. Add as many groups as you like:
+
+```json
+{ "rivalryGroups": [{ "title": "The Old Guard", "managers": ["Manager A", "Manager B", "Manager C"] }] }
+```
+
+Each season goes to the best record in the games the group played against each other, and points scored in those games break a tie. Every game between them counts, playoffs and consolation games included. The Rivalries tab shows each season's winner with everyone's record and points, and all-time titles. Without `rivalryGroups` nothing extra appears, and a group naming a manager the site doesn't know is skipped with a warning.
 
 ### Fixing keepers
 
