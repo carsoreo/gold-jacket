@@ -15,7 +15,7 @@ const RAW = {
   'games;game_codes=nfl;seasons=2026': { games: list([{ game: [{ game_key: '461', code: 'nfl', season: '2026' }] }]) },
   'league/461.l.7': { league: [{ ...meta, start_week: '1', end_week: '2', current_week: '2', is_finished: 0 }] },
   'league/461.l.7/settings': { league: [meta, { settings: [{ playoff_start_week: '2', num_playoff_teams: '2', roster_positions: [{ roster_position: { position: 'QB', count: 1 } }, { roster_position: { position: 'DEF', count: 1 } }, { roster_position: { position: 'BN', count: 2 } }] }] }] },
-  'league/461.l.7/standings': { league: [meta, { standings: [{ teams: list([team(1, 'Ann FC', 'ann', 1, 1, 0, 100.5, 90), team(2, 'Bobcats', 'bob', 2, 0, 1, 90, 100.5)]) }] }] },
+  'league/461.l.7/standings': { league: [meta, { standings: [{ teams: list([team(1, 'Ann FC', 'ann', 1, 1, 0, 100.5, 90), team(2, 'Bobcats', 'bob', 2, 0, 1, 90, '100.49999999999997')]) }] }] },
   'league/461.l.7/scoreboard;week=1': { league: [meta, { scoreboard: { 0: { matchups: list([{ matchup: { week: '1', 0: { teams: list([
     { team: [[{ team_key: T(1) }], { team_points: { total: '100.5' } }] }, { team: [[{ team_key: T(2) }], { team_points: { total: '90' } }] }]) } } }]) }, week: '1' } }] },
   [`team/${T(1)}/roster;week=1/players/stats;type=week;week=1`]: { team: [[{ team_key: T(1) }], { roster: { 0: { players: list([player(30977, 'Josh Allen', 'QB', 'QB', 95.5), player(100023, 'Los Angeles', 'DEF', 'DEF', 5), player(5, 'Bench Guy', 'WR', 'BN', 12)]) }, coverage_type: 'week' } }] },
