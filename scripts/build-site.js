@@ -1,6 +1,6 @@
 // Builds the Hall of Fame page from the league data in data/:
 //   yahoo-history.json and/or sleeper-history.json (at least one), plus the matching -lineups.json (player stats)
-//   and -trades.json (trades), managers.json (optional { "other name": "name to show" } aliases) and league.json
+//   and -trades.json (trades) and -moves.json (adds and drops), managers.json (optional { "other name": "name to show" } aliases) and league.json
 //   (optional: name, yahoo/sleeper { from, through }, sleeper.league, prefer, rivalryGroups), keepers.json (optional keeper fixes).
 // Writes index.html to SITE_OUT (default data/site). LEAGUE_NAME overrides league.json's name (default "The Boys").
 // Usage: [SITE_OUT=/srv/hall-of-fame] [LEAGUE_NAME="The Boys"] npm run site
@@ -8,6 +8,8 @@ import fs from 'node:fs';
 import { buildHistory, headToHead, rivalryGroup } from '../src/history.js';
 import { playerStats, nameOnly } from '../src/players.js';
 import { tradeStats } from '../src/trades.js';
+import { waiverStats } from '../src/waivers.js';
+import { luckIndex, lineupAccuracy } from '../src/managers.js';
 import { sleeperPlayers } from '../src/sleeper-players.js';
 import { chooseSeasons, pickByYear, applyKeeperFixes } from '../src/sources.js';
 
@@ -35,6 +37,7 @@ for (const p of Object.values(sleeperList)) {
 }
 const players = playerStats(h, lineups, 10, positions);
 const trades = tradeStats(h, lineups, tradeData);
+const waivers = waiverStats(h, lineups, pickByYear(seasons, both('moves')));
 
 const names = h.managers.map((m) => m.manager);
 const rivalries = {};
@@ -51,7 +54,8 @@ const groups = (config.rivalryGroups ?? []).filter((g) => {
 const data = {
   league: process.env.LEAGUE_NAME ?? config.name ?? 'The Boys', built: new Date().toISOString().slice(0, 10),
   platforms: [...new Set(seasons.map((x) => ({ yahoo: 'Yahoo', sleeper: 'Sleeper' })[x.platform]))],
-  managers: h.managers, records: h.records, awards: h.awards, rivalries, players, trades,
+  managers: h.managers, records: h.records, awards: h.awards, rivalries, players, trades, waivers,
+  luck: luckIndex(h), accuracy: lineupAccuracy(h, lineups, positions),
   rivalryGroups: groups.map((g) => ({ title: g.title, ...rivalryGroup(h, g.managers) })),
   seasons: h.seasons.map((s) => ({ year: s.year, complete: s.complete, champion: s.champion?.manager, teams: s.teams, draft: s.draft.map((d) => [d.round, d.pick, d.player, d.manager, d.keeper ? 1 : 0]) })),
 };
@@ -60,4 +64,4 @@ fs.mkdirSync(out, { recursive: true });
 const html = fs.readFileSync(new URL('../site/template.html', import.meta.url), 'utf8')
   .replace('/*DATA*/null', JSON.stringify(data).replace(/</g, '\\u003c'));
 fs.writeFileSync(`${out}/index.html`, html);
-console.log(`Built ${out}/index.html: ${h.seasons.length} season${h.seasons.length === 1 ? '' : 's'}, ${names.length} managers${players ? ', player stats' : ''}${trades ? ', trades' : ''}.`);
+console.log(`Built ${out}/index.html: ${h.seasons.length} season${h.seasons.length === 1 ? '' : 's'}, ${names.length} managers${players ? ', player stats' : ''}${trades ? ', trades' : ''}${waivers ? ', waivers' : ''}.`);

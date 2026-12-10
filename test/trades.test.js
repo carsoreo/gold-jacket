@@ -48,3 +48,9 @@ test('a player traded back is credited from the second trade, not his first stin
 test('no trade history means no trade stats', () => {
   assert.equal(tradeStats(buildHistory([season]), lineups, {}), null);
 });
+
+test('each side of a scored trade gets a grade, and so does each manager', () => {
+  const t = tradeStats(buildHistory([season]), lineups, trades);
+  assert.deepEqual(t.trades[0].sides.map((s) => s.grade), ['F', 'A']); // the only trade: one full gap behind and ahead
+  assert.deepEqual(t.managers.map((m) => [m.manager, m.grade]), [['Bob', 'A'], ['Ann', 'F']]);
+});

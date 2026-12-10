@@ -11,12 +11,14 @@ Example: https://theboysff.duckdns.org
 - **Hall:** champions and all-time standings.
 - **Seasons:** final standings and awards for each year.
 - **Record Book:** highest and lowest scores, blowouts, closest games, streaks.
+- **Managers:** a luck index (wins against what the scores deserved) and manager efficiency (how close each lineup came to the best one available).
 - **Players:** best player games, each manager's top players, best and worst draft picks, best drafters.
-- **Trades:** most lopsided trades, trade records, every trade.
+- **Trades:** most lopsided trades, trade records and grades, every trade.
+- **Waivers:** best pickups, worst drops and each manager's waiver record (Yahoo API only).
 - **Rivalries:** head-to-head records between any two managers, and optional rivalry groups.
 - **Drafts:** every draft board with grades, or one manager's draft pick by pick.
 
-The Players and Trades tabs, and draft grades, appear once you've collected lineups and trades.
+The Players, Trades and Waivers tabs, manager efficiency and draft grades appear once you've collected lineups, trades, and adds and drops. Tables with arrows in their headings sort by any column.
 
 ## Quick start
 
@@ -65,7 +67,7 @@ npm run yahoo -- 2024 2025      # or name seasons
 
 1. **List your seasons** in `SEASONS` at the top of [`scripts/yahoo.js`](scripts/yahoo.js) (see step 1 below for the league numbers).
 2. **Set the keys** in the environment: `YAHOO_CLIENT_ID`, `YAHOO_CLIENT_SECRET` and `YAHOO_REFRESH_TOKEN` (for example with `node --env-file=<your .env> scripts/yahoo.js`).
-3. **Run it.** It reads standings, scores, drafts, weekly lineups and trades, only for weeks that are final, and replaces those seasons in `data/yahoo-history.json`, `yahoo-lineups.json` and `yahoo-trades.json`. Other seasons stay as they were. A season takes a few minutes, since it pauses between requests.
+3. **Run it.** It reads standings, scores, drafts, weekly lineups, trades, and adds and drops, only for weeks that are final, and replaces those seasons in `data/yahoo-history.json`, `yahoo-lineups.json`, `yahoo-trades.json` and `yahoo-moves.json`. Other seasons stay as they were. A season takes a few minutes, since it pauses between requests.
 
 `--check` also lists every team-week whose starters don't add up to the team's score. Managers and keeper marks already saved are kept, because the API has no keeper flag.
 
@@ -173,6 +175,8 @@ yourname.duckdns.org {
 ```
 
 To rebuild there: `git pull && SITE_OUT=/srv/hall-of-fame npm run site`.
+
+To refresh it every week without touching it, [`scripts/refresh.sh`](scripts/refresh.sh) pulls the code, collects the newest Yahoo season through the API and rebuilds. Its first lines show the cron entry.
 
 ## Development
 

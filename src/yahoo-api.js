@@ -1,6 +1,6 @@
 // Reads a Yahoo season through Yahoo's Fantasy Sports API and turns it into the same shapes the browser scripts
 // (scripts/yahoo-*-browser.js) save: a season for yahoo-history.json, lineup rows for yahoo-lineups.json and trades
-// for yahoo-trades.json. Only final weeks are read. Used by scripts/yahoo.js.
+// for yahoo-trades.json, plus adds and drops for yahoo-moves.json. Only final weeks are read. Used by scripts/yahoo.js.
 
 const TOKEN_URL = 'https://api.login.yahoo.com/oauth2/get_token';
 const API = 'https://fantasysports.yahooapis.com/fantasy/v2/';
@@ -63,13 +63,15 @@ export function yahooClient(env, { fetch = globalThis.fetch, wait = (ms) => new 
   };
 }
 
-// "Nov 21, 11:02 pm" in local time, as Yahoo's transactions page shows it.
+// "Nov 21, 11:02 pm", like Yahoo's transactions page, always in US Eastern time (the NFL's clock) so a server
+// on UTC puts a late-night move in the same week as a PC does.
 export function tradeDate(seconds) {
-  const d = new Date(seconds * 1000), h = d.getHours();
-  return `${d.toLocaleString('en-US', { month: 'short' })} ${d.getDate()}, ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+  const part = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })
+    .formatToParts(new Date(seconds * 1000)).map((p) => [p.type, p.value]));
+  return `${part.month} ${part.day}, ${part.hour}:${part.minute} ${part.dayPeriod.toLowerCase()}`;
 }
 
-// One season: { season, lineups, trades }. `old` is the season already in yahoo-history.json, if any: managers and
+// One season: { season, lineups, trades, moves }. `old` is the season already in yahoo-history.json, if any: managers and
 // keeper flags come from it, since the browser read those from pages the API doesn't mirror exactly.
 export async function collectSeason(get, year, leagueId, old = {}) {
   const gameKey = arr((await get(`games;game_codes=nfl;seasons=${year}`)).games)[0]?.game?.game_key;
@@ -117,7 +119,8 @@ export async function collectSeason(get, year, leagueId, old = {}) {
 
   const roster = arr(settings.roster_positions).map((r) => r.roster_position).flatMap((r) => Array(Number(r.count)).fill(r.position));
   const season = { ...old, year, leagueId, teams, finalThrough, playoffTeams: num(settings.num_playoff_teams), playoffStart: num(settings.playoff_start_week), rosterPositions: roster.join(', '), weeks, draft };
-  return { season, lineups, trades: toTrades((await get(`league/${key}/transactions;types=trade`)).league.transactions) };
+  return { season, lineups, trades: toTrades((await get(`league/${key}/transactions;types=trade`)).league.transactions),
+    moves: toMoves((await get(`league/${key}/transactions;types=add,drop`)).league.transactions) };
 }
 
 // Each side lists what that team received. Sides go tradee then trader, as Yahoo's transactions page lists them.
@@ -137,14 +140,25 @@ export function toTrades(transactions) {
   });
 }
 
-// Puts a collected season into the three saved files, leaving other seasons as they were.
-export function merge(files, { season, lineups, trades }) {
+// Adds and drops, oldest first: { date, team, adds: [[name, pos, 'waivers' | 'freeagents']], drops: [[name, pos]] }.
+// Yahoo names a defense by its nickname here ("Chargers"), the same name the lineups use.
+export function toMoves(transactions) {
+  return arr(transactions).map((x) => x.transaction).filter((t) => t?.status === 'successful').toSorted((a, b) => a.timestamp - b.timestamp).map((t) => {
+    const players = arr(t.players).map(({ player: p }) => ({ ...arr(p.transaction_data)[0], item: [clean(p.name?.full), p.display_position ?? null] }));
+    const adds = players.filter((p) => p.type === 'add'), drops = players.filter((p) => p.type === 'drop');
+    return { date: tradeDate(Number(t.timestamp)), team: teamId(adds[0]?.destination_team_key ?? drops[0]?.source_team_key),
+      adds: adds.map((p) => [...p.item, p.source_type]), drops: drops.map((p) => p.item) };
+  }).filter((m) => m.team);
+}
+
+// Puts a collected season into the saved files, leaving other seasons as they were.
+export function merge(files, { season, lineups, trades, moves = [] }) {
   const history = files.history.filter((s) => s.year !== season.year).concat(season).toSorted((a, b) => a.year - b.year);
-  return { history, lineups: { ...files.lineups, [season.year]: lineups }, trades: { ...files.trades, [season.year]: trades } };
+  return { history, lineups: { ...files.lineups, [season.year]: lineups }, trades: { ...files.trades, [season.year]: trades }, moves: { ...files.moves, [season.year]: moves } };
 }
 
 // A short report of what a collected season would change, plus a check that starters add up to each team's score.
-export function check(files, { season, lineups, trades }) {
+export function check(files, { season, lineups, trades, moves = [] }) {
   const out = [], list = (title, lines) => { out.push(`${title}: ${lines.length ? lines.length : 'same'}`); out.push(...lines.slice(0, 10).map((l) => `  ${l}`)); if (lines.length > 10) out.push(`  … and ${lines.length - 10} more`); };
   const old = files.history.find((s) => s.year === season.year) ?? { teams: [], weeks: [] };
   const name = new Map(old.teams.map((t) => [t.id, t]));
@@ -157,6 +171,7 @@ export function check(files, { season, lineups, trades }) {
   const sig = (t) => JSON.stringify(t);
   const had = new Set((files.trades[season.year] ?? []).map(sig)), have = new Set(trades.map(sig));
   list('Trades', [...trades.filter((t) => !had.has(sig(t))).map((t) => `new or changed: ${t.date}`), ...(files.trades[season.year] ?? []).filter((t) => !have.has(sig(t))).map((t) => `gone or changed: ${t.date}`)]);
+  out.push(`Adds and drops: ${moves.length} (saved: ${(files.moves?.[season.year] ?? []).length})`);
   list('Starters not adding up to the team score', lineups.flatMap((r) => {
     const team = now.get(`week ${r.w}, team ${r.t}`), sum = r.p.filter((p) => !BENCH.has(p[2])).reduce((a, p) => a + (p[3] ?? 0), 0);
     return team != null && Math.abs(sum - team) > 0.005 ? [`week ${r.w}, team ${r.t}: starters ${sum.toFixed(2)}, score ${team}`] : [];

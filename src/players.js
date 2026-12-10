@@ -4,7 +4,7 @@ const BENCH = new Set(['BN', 'IR']);
 const name = (n) => n.replace(/[\uE000-\uF8FF]/g, '').replace(/\s+/g, ' ').trim(); // strips Yahoo's icon glyphs
 const round2 = (n) => Math.round(n * 100) / 100;
 // Letter grades by how far a draft's value sits from the league's average draft, in standard deviations.
-const gradeFor = (z) => (z >= 1 ? 'A' : z >= 0.35 ? 'B' : z > -0.35 ? 'C' : z > -1 ? 'D' : 'F');
+export const gradeFor = (z) => (z >= 1 ? 'A' : z >= 0.35 ? 'B' : z > -0.35 ? 'C' : z > -1 ? 'D' : 'F');
 
 // positions: optional fallback { normalizedName: 'RB' } (from Sleeper's player list) for players who never started.
 export function playerStats(history, lineups, top = 10, positions = {}) {
@@ -65,7 +65,7 @@ const FIXED = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'];
 
 // A player's position: where he was started most (flex starts don't say), else the fallback list, else FLEX if he
 // only ever started at flex.
-function positionOf(rows, positions) {
+export function positionOf(rows, positions) {
   const count = {};
   for (const r of rows) if (r.started) (count[r.name] ??= {})[r.slot] = (count[r.name]?.[r.slot] ?? 0) + 1;
   return (n) => {
