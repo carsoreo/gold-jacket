@@ -84,7 +84,7 @@ export async function collectSeason(get, year, leagueId, old = {}) {
   const teams = arr(standings.teams).map(({ team: t }) => {
     const id = teamId(t.team_key), st = t.team_standings ?? {}, o = st.outcome_totals ?? {};
     const manager = before.get(id)?.manager ?? clean(arr(t.managers)[0]?.manager?.nickname); // nickname only, never email
-    return { id, name: clean(t.name), manager, rank: num(st.rank), wins: Number(o.wins), losses: Number(o.losses), ties: Number(o.ties), pf: Number(st.points_for), pa: Number(st.points_against) };
+    return { id, name: clean(t.name), manager, rank: num(st.rank), wins: Number(o.wins), losses: Number(o.losses), ties: Number(o.ties), pf: Number(st.points_for), pa: Math.round(st.points_against * 100) / 100 }; // Yahoo sends points against with float noise (1432.1199999999997)
   });
   const keys = arr(standings.teams).map(({ team: t }) => t.team_key);
 
