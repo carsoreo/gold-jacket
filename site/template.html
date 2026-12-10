@@ -283,7 +283,19 @@ if (T) {
 // Rivalries
 const names = D.managers.map((m) => m.manager).toSorted((a, b) => a.localeCompare(b));
 const opts = (sel) => names.map((n) => `<option ${n === sel ? 'selected' : ''}>${esc(n)}</option>`).join('');
-$('#p-rivals').innerHTML = `<h2>Head to head</h2><div class="vs"><select id="ra" aria-label="First manager">${opts(names[0])}</select><span>VS</span><select id="rb" aria-label="Second manager">${opts(names[1])}</select></div><div id="rv"></div>
+// Rivalry groups from league.json: titles all-time, then each season's record in games among the group.
+const andList = (a) => a.length < 3 ? a.join(' and ') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
+const groups = D.rivalryGroups.map((B) => {
+  const top = B.allTime[0], n = top.titles.length, tied = B.allTime.filter((r) => r.titles.length === n);
+  const lead = n ? `<div class="callout"><span class="big">${n}</span><div><b>${tied.length > 1 ? `${tied.map((r) => esc(r.manager)).join(' and ')} are tied` : `${esc(top.manager)} leads`}</b><small>Titles: ${B.allTime.map((r) => `${esc(r.manager)} ${r.titles.length}`).join(', ')}</small></div></div>` : '';
+  const cell = (r) => r.wins + r.losses + r.ties ? `${rec(r.wins, r.losses, r.ties)} <span class="dim">· ${pts(r.pf)}</span>` : '<span class="dim">–</span>';
+  const winner = (s) => !s.leader ? '<span class="dim">Tied</span>' : s.complete ? esc(s.leader) : `${esc(s.leader)} <span class="dim">leads</span>`;
+  return `<h2>${esc(B.title)}</h2><p class="note">${esc(andList(B.names))}. Each season goes to the best record in games among them, and points in those games break a tie. Every game they played each other counts, playoffs included.</p>${lead}` +
+    table([['Manager'], ['Titles', 'r'], ['Record', 'r'], ['Points', 'r']], B.allTime.map((r) => `<tr><td class="name">${esc(r.manager)}</td><td class="r">${cups(r.titles.length)}</td><td class="r">${rec(r.wins, r.losses, r.ties)}</td><td class="r">${pts(r.pf)}</td></tr>`)) +
+    `<h2>${esc(B.title)} by season</h2><p class="note">Record and points in games among them.</p>` +
+    table([['Season'], ['Winner'], ...B.names.map((n) => [esc(n), 'r'])], B.seasons.toReversed().map((s) => `<tr><td>${s.year}</td><td class="name">${winner(s)}</td>${s.rows.map((r) => `<td class="r">${cell(r)}</td>`).join('')}</tr>`));
+}).join('');
+$('#p-rivals').innerHTML = `<h2>Head to head</h2><div class="vs"><select id="ra" aria-label="First manager">${opts(names[0])}</select><span>VS</span><select id="rb" aria-label="Second manager">${opts(names[1])}</select></div><div id="rv"></div>${groups}
 <h2>Every matchup</h2><p class="note">Row manager's record against the column manager, playoffs included. Tap a record to see the games.</p>
 ${table([['', ''], ...names.map((n) => [esc(n), ''])], names.map((a) => `<tr><th scope="row">${esc(a)}</th>${names.map((b) => {
   const r = D.rivalries[`${a}|${b}`];

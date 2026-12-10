@@ -59,3 +59,17 @@ test("text from the data can't break out of the page's script", () => {
   assert.equal(html.match(/<\/script>/g).length, 1);
   assert.equal(data.seasons[0].teams[0].name, s.teams[0].name);
 });
+
+test('league.json rivalryGroups adds each group, and warns about names it does not know', () => {
+  const s = season(2025, 3);
+  s.teams.push(team(3, 'Cat', 3));
+  s.weeks[1].games.push([{ team: 3, points: 120 }, { team: 1, points: 80 }]);
+  assert.deepEqual(build({ 'yahoo-history.json': [s] }).data.rivalryGroups, []);
+  const { data, html } = build({ 'yahoo-history.json': [s], 'league.json': { rivalryGroups: [{ title: 'Trio', managers: ['Ann', 'Bob', 'Cat'] }, { title: 'Pair', managers: ['Ann', 'Bob'] }] } });
+  assert.deepEqual(data.rivalryGroups.map((g) => g.title), ['Trio', 'Pair']);
+  assert.deepEqual(data.rivalryGroups[0].allTime.map((r) => [r.manager, r.titles]), [['Cat', [2025]], ['Ann', []], ['Bob', []]]); // Cat 1-0 beats Ann's 3-1
+  for (const [, code] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new vm.Script(code));
+  const bad = build({ 'yahoo-history.json': [s], 'league.json': { rivalryGroups: [{ title: 'Odd', managers: ['Ann', 'Bob', 'Zed'] }] } });
+  assert.deepEqual(bad.data.rivalryGroups, []);
+  assert.match(bad.warnings, /league.json rivalry group "Odd": .*no manager named Zed/);
+});

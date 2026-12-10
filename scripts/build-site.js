@@ -1,11 +1,11 @@
 // Builds the Hall of Fame page from the league data in data/:
 //   yahoo-history.json and/or sleeper-history.json (at least one), plus the matching -lineups.json (player stats)
 //   and -trades.json (trades), managers.json (optional { "other name": "name to show" } aliases) and league.json
-//   (optional: name, yahoo/sleeper { from, through }, sleeper.league, prefer), keepers.json (optional keeper fixes).
+//   (optional: name, yahoo/sleeper { from, through }, sleeper.league, prefer, rivalryGroups), keepers.json (optional keeper fixes).
 // Writes index.html to SITE_OUT (default data/site). LEAGUE_NAME overrides league.json's name (default "The Boys").
 // Usage: [SITE_OUT=/srv/hall-of-fame] [LEAGUE_NAME="The Boys"] npm run site
 import fs from 'node:fs';
-import { buildHistory, headToHead } from '../src/history.js';
+import { buildHistory, headToHead, rivalryGroup } from '../src/history.js';
 import { playerStats, nameOnly } from '../src/players.js';
 import { tradeStats } from '../src/trades.js';
 import { sleeperPlayers } from '../src/sleeper-players.js';
@@ -42,10 +42,17 @@ for (const a of names) for (const b of names) if (a !== b) {
   const r = headToHead(h, a, b);
   if (r.games.length) rivalries[`${a}|${b}`] = { w: r.wins, l: r.losses, t: r.ties, games: r.games.map((g) => [g.year, g.week, g.playoff ? 1 : 0, g.me.points, g.them.points]) };
 }
+// league.json "rivalryGroups": [{ title, managers }], managers named as the site shows them, for the Rivalries tab.
+const groups = (config.rivalryGroups ?? []).filter((g) => {
+  const unknown = (g.managers ?? []).filter((n) => !names.includes(n));
+  if ((g.managers?.length ?? 0) >= 2 && !unknown.length) return true;
+  console.warn(`league.json rivalry group "${g.title}": needs two or more managers from the site${unknown.length ? `; no manager named ${unknown.join(', ')}` : ''}`);
+});
 const data = {
   league: process.env.LEAGUE_NAME ?? config.name ?? 'The Boys', built: new Date().toISOString().slice(0, 10),
   platforms: [...new Set(seasons.map((x) => ({ yahoo: 'Yahoo', sleeper: 'Sleeper' })[x.platform]))],
   managers: h.managers, records: h.records, awards: h.awards, rivalries, players, trades,
+  rivalryGroups: groups.map((g) => ({ title: g.title, ...rivalryGroup(h, g.managers) })),
   seasons: h.seasons.map((s) => ({ year: s.year, complete: s.complete, champion: s.champion?.manager, teams: s.teams, draft: s.draft.map((d) => [d.round, d.pick, d.player, d.manager, d.keeper ? 1 : 0]) })),
 };
 

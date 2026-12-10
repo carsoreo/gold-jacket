@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildHistory, headToHead } from '../src/history.js';
+import { buildHistory, headToHead, rivalryGroup } from '../src/history.js';
 
 const team = (id, manager, rank, wins, losses, pf, pa) => ({ id, name: `${manager}'s team`, manager, rank, wins, losses, ties: 0, pf, pa });
 const g = (a, ap, b, bp) => [{ team: a, points: ap }, { team: b, points: bp }];
@@ -58,4 +58,22 @@ test('streaks carry across seasons, skip playoff games, and the latest one is st
   const r = headToHead(h, 'Ann', 'Bob');
   assert.deepEqual([r.wins, r.losses, r.ties], [3, 2, 1]);
   assert.equal(h.records.closest[0].margin, 5);
+});
+
+test('rivalry group: best record in games among the group wins the season, points in those games break a tie, playoffs count', () => {
+  const four = [team(1, 'Ann', 1, 0, 0, 0, 0), team(2, 'Bob', 2, 0, 0, 0, 0), team(3, 'Cat', 3, 0, 0, 0, 0), team(4, 'Dan', 4, 0, 0, 0, 0)];
+  const h = buildHistory([
+    { year: 2024, playoffStart: 3, teams: four, weeks: [ // each goes 1-1; Cat's playoff win counts and her points decide it
+      { week: 1, games: [g(1, 100, 2, 90), g(3, 80, 4, 120)] },
+      { week: 2, games: [g(2, 110, 3, 100), g(1, 95, 4, 70)] },
+      { week: 3, games: [g(3, 130, 1, 120), g(2, 50, 4, 60)] }] },
+    { year: 2025, playoffStart: 3, finalThrough: 1, teams: four, weeks: [ // in progress: Ann leads, no title yet
+      { week: 1, games: [g(1, 100, 2, 99)] }, { week: 2, games: [g(1, 0, 2, 0)] }, { week: 3, games: [g(1, 0, 2, 0)] }] },
+    { year: 2026, playoffStart: 2, teams: four, weeks: [{ week: 1, games: [g(1, 100, 2, 100), g(3, 90, 4, 80)] }] }, // dead even
+  ]);
+  const b = rivalryGroup(h, ['Ann', 'Bob', 'Cat']);
+  assert.deepEqual(b.seasons.map((s) => [s.year, s.complete, s.leader]), [[2024, true, 'Cat'], [2025, false, 'Ann'], [2026, true, null]]);
+  assert.deepEqual(b.seasons[0].rows.map((r) => [r.manager, r.wins, r.losses, r.pf]), [['Ann', 1, 1, 220], ['Bob', 1, 1, 200], ['Cat', 1, 1, 230]]);
+  assert.deepEqual(b.allTime.map((r) => [r.manager, r.titles, `${r.wins}-${r.losses}-${r.ties}`]), [['Cat', [2024], '1-1-0'], ['Ann', [], '2-1-1'], ['Bob', [], '1-2-1']]);
+  assert.deepEqual(rivalryGroup(h, ['Ann', 'Dan', 'Zed']).seasons.map((s) => s.year), [2024]); // only seasons where two of them met
 });

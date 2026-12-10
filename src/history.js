@@ -100,6 +100,31 @@ export function seasonAwards(s) {
   };
 }
 
+// A rivalry group: a few managers ranked against each other. A season goes to the best record in the games they played against each other
+// (every such game counts, playoffs included), with points scored in those games breaking a tie. Titles count only
+// finished seasons; an exact tie on record and points leaves the season without a winner.
+export function rivalryGroup(history, names) {
+  const pct = (r) => (r.wins + r.losses + r.ties ? (r.wins + r.ties / 2) / (r.wins + r.losses + r.ties) : 0);
+  const order = (a, b) => pct(b) - pct(a) || b.pf - a.pf;
+  const blank = (manager) => ({ manager, wins: 0, losses: 0, ties: 0, pf: 0 });
+  const allTime = Object.fromEntries(names.map((n) => [n, { ...blank(n), titles: [] }]));
+  const seasons = [];
+  for (const s of history.seasons) {
+    const games = s.games.filter((g) => g.a.manager !== g.b.manager && names.includes(g.a.manager) && names.includes(g.b.manager));
+    if (!games.length) continue;
+    const rows = Object.fromEntries(names.map((n) => [n, blank(n)]));
+    for (const g of games) for (const [me, them] of [[g.a, g.b], [g.b, g.a]]) for (const r of [rows[me.manager], allTime[me.manager]]) {
+      if (me.points > them.points) r.wins++; else if (me.points < them.points) r.losses++; else r.ties++;
+      r.pf = round2(r.pf + me.points);
+    }
+    const [first, second] = Object.values(rows).toSorted(order);
+    const leader = order(first, second) < 0 ? first.manager : null;
+    if (leader && s.complete) allTime[leader].titles.push(s.year);
+    seasons.push({ year: s.year, complete: s.complete, leader, rows: names.map((n) => rows[n]) });
+  }
+  return { names, seasons, allTime: Object.values(allTime).toSorted((a, b) => b.titles.length - a.titles.length || order(a, b)) };
+}
+
 export function headToHead(history, a, b) {
   const games = history.seasons.flatMap((s) => s.games)
     .filter((g) => (g.a.manager === a && g.b.manager === b) || (g.a.manager === b && g.b.manager === a))

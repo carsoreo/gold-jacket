@@ -2,6 +2,10 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+- Rivalry groups: list groups of managers, each with a title, under `rivalryGroups` in `data/league.json`, and the Rivalries tab ranks each group. Each season goes to the best record in games among the group, with points in those games breaking a tie; every game between them counts, playoffs included. It lists each season's winner with everyone's record and points, and all-time titles.
+
 ## 2.2.1 (2026-11-07)
 
 - The draft board shows keepers for a season still in progress. Before, Keeper badges only appeared once a season was graded, so 2026's board had none.
