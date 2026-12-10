@@ -32,7 +32,7 @@ Then collect your league's data and build. Pick your setup:
 | Your league is on | Do this |
 |---|---|
 | **Sleeper only** | `npm run sleeper -- <league id>` ([details](#sleeper)) |
-| **Yahoo only** | Run the Yahoo scripts in your browser ([details](#yahoo)) |
+| **Yahoo only** | `npm run yahoo` with API keys, or the Yahoo scripts in your browser ([details](#yahoo)) |
 | **Both** (you switched) | Collect both, then add `data/league.json` ([details](#leagues-that-switched-platforms)) |
 
 ```bash
@@ -55,7 +55,21 @@ The league ID is the number in your league's URL: `sleeper.com/leagues/<league i
 
 ### Yahoo
 
-Yahoo doesn't let new apps use its API, so these scripts read your league's pages in your browser instead:
+If you already have a Yahoo API app (Yahoo no longer approves new ones), collect with the API:
+
+```bash
+npm run yahoo -- --check 2026   # writes nothing: shows what would change
+npm run yahoo                   # refresh the newest season
+npm run yahoo -- 2024 2025      # or name seasons
+```
+
+1. **List your seasons** in `SEASONS` at the top of [`scripts/yahoo.js`](scripts/yahoo.js) (see step 1 below for the league numbers).
+2. **Set the keys** in the environment: `YAHOO_CLIENT_ID`, `YAHOO_CLIENT_SECRET` and `YAHOO_REFRESH_TOKEN` (for example with `node --env-file=<your .env> scripts/yahoo.js`).
+3. **Run it.** It reads standings, scores, drafts, weekly lineups and trades, only for weeks that are final, and replaces those seasons in `data/yahoo-history.json`, `yahoo-lineups.json` and `yahoo-trades.json`. Other seasons stay as they were. A season takes a few minutes, since it pauses between requests.
+
+`--check` also lists every team-week whose starters don't add up to the team's score. Managers and keeper marks already saved are kept, because the API has no keeper flag.
+
+Without API access, these scripts read your league's pages in your browser instead:
 
 | Script | What it collects | Time |
 |---|---|---|
@@ -175,7 +189,7 @@ npm test
 | `src/trades.js` | Trade winners and trade records |
 | `src/sources.js` | Which platform each season comes from, and `keepers.json` fixes |
 | `src/sleeper.js` | Converts Sleeper's API responses to the shared season format |
-| `scripts/` | The build, the Sleeper collector and the Yahoo browser collectors |
+| `scripts/` | The build, the Sleeper and Yahoo API collectors, and the Yahoo browser collectors |
 | `site/template.html` | The page: markup, styles and script in one file; the build injects the data |
 | `test/` | Unit tests per module, plus `build.test.js`, which runs the real build on a sample league |
 

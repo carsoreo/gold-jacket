@@ -10,6 +10,7 @@
   "scripts": {
     "test": "node --test",
     "site": "node scripts/build-site.js",
-    "sleeper": "node scripts/sleeper.js"
+    "sleeper": "node scripts/sleeper.js",
+    "yahoo": "node scripts/yahoo.js"
   }
 }
