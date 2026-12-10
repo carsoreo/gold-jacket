@@ -88,8 +88,8 @@ test('a season collects into the same shapes the browser scripts save, final wee
     { w: 1, t: 1, p: [[30977, 'Josh Allen', 'QB', 95.5], [null, 'Chargers', 'DEF', 5], [5, 'Bench Guy', 'BN', 12]] },
     { w: 1, t: 2, p: [[7, 'Short', 'QB', 80]] }]);
   assert.deepEqual(trades, [{ sides: [
-    { team: 1, players: [['Gabe Davis', 'WR']], picks: ['Round 3 (from Third Team)'] },
-    { team: 2, players: [['Joshua Dobbs', 'QB']], picks: ['Round 6'] }], date: 'Nov 21, 11:02 pm' }]);
+    { team: 2, players: [['Joshua Dobbs', 'QB']], picks: ['Round 6'] },
+    { team: 1, players: [['Gabe Davis', 'WR']], picks: ['Round 3 (from Third Team)'] }], date: 'Nov 21, 11:02 pm' }]);
 
   // Merging replaces only this season; the check reports what changes and starters that don't add up.
   const files = { history: [{ year: 2025 }, { year: 2026, teams: [{ id: 1, name: 'Ann' }, { id: 2, name: 'Bobcats' }], weeks: [{ week: 1, games: [[{ team: 1, points: 100.5 }, { team: 2, points: 89 }]] }] }],

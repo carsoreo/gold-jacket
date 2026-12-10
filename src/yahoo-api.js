@@ -120,14 +120,14 @@ export async function collectSeason(get, year, leagueId, old = {}) {
   return { season, lineups, trades: toTrades((await get(`league/${key}/transactions;types=trade`)).league.transactions) };
 }
 
-// Each side lists what that team received. shortcut: sides are ordered trader then tradee, and a pick shows
-// "(from …)" when its original owner isn't the team sending it; both unchecked against the live API.
+// Each side lists what that team received. Sides go tradee then trader, as Yahoo's transactions page lists them.
+// A pick shows "(from …)" when its original owner isn't the team sending it. Both match the 2026 league's saved trades.
 export function toTrades(transactions) {
   return arr(transactions).map((x) => x.transaction).filter((t) => t?.status === 'successful').map((t) => {
     const players = arr(t.players).map(({ player: p }) => ({ to: arr(p.transaction_data)[0]?.destination_team_key, item: [clean(p.name?.full), p.display_position ?? null] }));
     const picks = arr(t.picks).map((x) => x.pick);
     return {
-      sides: [t.trader_team_key, t.tradee_team_key].map((k) => ({
+      sides: [t.tradee_team_key, t.trader_team_key].map((k) => ({
         team: teamId(k),
         players: players.filter((p) => p.to === k).map((p) => p.item),
         picks: picks.filter((p) => p.destination_team_key === k).map((p) => `Round ${p.round}${p.original_team_key && p.original_team_key !== p.source_team_key ? ` (from ${clean(p.original_team_name)})` : ''}`),

@@ -16,10 +16,10 @@
     --stencil: 'Saira Stencil One', sans-serif; --label: 'Saira Condensed', sans-serif; --body: 'Source Sans 3', sans-serif;
     --gutter: clamp(16px, 4vw, 32px);
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-    --edge: max(var(--gutter), calc((100vw - 1040px) / 2 + var(--gutter))); /* lines frame edges up with main */
+    --edge: max(var(--gutter), calc((100% - 1040px) / 2 + var(--gutter))); /* lines frame edges up with main; % not vw, which counts the scrollbar and sat 8px off */
   }
   * { box-sizing: border-box; }
-  html { scrollbar-color: var(--chalk-3) var(--endzone); }
+  html { scrollbar-color: var(--chalk-3) var(--endzone); scrollbar-gutter: stable; }
   body { margin: 0; background: var(--turf); color: var(--chalk); font: 400 15px/1.5 var(--body); -webkit-font-smoothing: antialiased; caret-color: var(--flag); }
   ::selection { background: var(--flag); color: var(--endzone); }
   :focus-visible { outline: 2px solid var(--flag); outline-offset: 2px; }
@@ -43,7 +43,8 @@
   @media (hover: hover) and (pointer: fine) { nav button:hover { color: var(--chalk); } }
   nav button[aria-selected="true"] { color: var(--chalk); }
   /* 1px bar scaled to the tab's width, so the slide is transform-only */
-  nav .bar { position: absolute; bottom: -2px; left: 0; width: 1px; height: 4px; background: var(--flag); transform-origin: 0 0; transition: transform .25s var(--ease-in-out); }
+  /* 100px scaled down, not 1px scaled up: at 150% display scaling a 1px bar rounds to 2 device pixels and drew a third too long. */
+  nav .bar { position: absolute; bottom: -2px; left: 0; width: 100px; height: 4px; background: var(--flag); transform-origin: 0 0; transition: transform .25s var(--ease-in-out); }
 
   main { max-width: 1040px; margin: 0 auto; padding: 0 var(--gutter) 72px; }
   section[hidden] { display: none; }
@@ -192,7 +193,7 @@ function show(id, animate = true) {
   history.replaceState(null, '', '#' + id);
   if (animate) enter($(`#p-${id}`));
 }
-function placeBar(id) { const b = $(`#t-${id}`); $('#bar').style.transform = `translateX(${b.offsetLeft}px) scaleX(${b.offsetWidth})`; return b; }
+function placeBar(id) { const b = $(`#t-${id}`); $('#bar').style.transform = `translateX(${b.offsetLeft}px) scaleX(${b.offsetWidth / 100})`; return b; }
 // Keep the tab rail pinned where it is instead of jumping back up past the header.
 $('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (b && b.getAttribute('aria-selected') !== 'true') { show(b.dataset.t); scrollTo(0, Math.min(scrollY, $('header').offsetHeight)); } };
 // Phones fire resize as the address bar hides; only the bar needs to follow.
@@ -290,10 +291,10 @@ const groups = D.rivalryGroups.map((B) => {
   const lead = n ? `<div class="callout"><span class="big">${n}</span><div><b>${tied.length > 1 ? `${tied.map((r) => esc(r.manager)).join(' and ')} are tied` : `${esc(top.manager)} leads`}</b><small>Titles: ${B.allTime.map((r) => `${esc(r.manager)} ${r.titles.length}`).join(', ')}</small></div></div>` : '';
   const cell = (r) => r.wins + r.losses + r.ties ? `${rec(r.wins, r.losses, r.ties)} <span class="dim">· ${pts(r.pf)}</span>` : '<span class="dim">–</span>';
   const winner = (s) => !s.leader ? '<span class="dim">Tied</span>' : s.complete ? esc(s.leader) : `${esc(s.leader)} <span class="dim">leads</span>`;
-  return `<h2>${esc(B.title)}</h2><p class="note">${esc(andList(B.names))}. Each season goes to the best record in games among them, and points in those games break a tie. Every game they played each other counts, playoffs included.</p>${lead}` +
-    table([['Manager'], ['Titles', 'r'], ['Record', 'r'], ['Points', 'r']], B.allTime.map((r) => `<tr><td class="name">${esc(r.manager)}</td><td class="r">${cups(r.titles.length)}</td><td class="r">${rec(r.wins, r.losses, r.ties)}</td><td class="r">${pts(r.pf)}</td></tr>`)) +
-    `<h2>${esc(B.title)} by season</h2><p class="note">Record and points in games among them.</p>` +
-    table([['Season'], ['Winner'], ...B.names.map((n) => [esc(n), 'r'])], B.seasons.toReversed().map((s) => `<tr><td>${s.year}</td><td class="name">${winner(s)}</td>${s.rows.map((r) => `<td class="r">${cell(r)}</td>`).join('')}</tr>`));
+  return `<h2>${esc(B.title)}</h2>${lead}` +
+    table([['Manager'], ['Titles', 'r'], ['Record', 'r'], ['Points', 'r']], B.allTime.map((r) => `<tr><td class="name">${esc(r.manager)}</td><td class="r">${r.titles.length || '<span class="dim">–</span>'}</td><td class="r">${rec(r.wins, r.losses, r.ties)}</td><td class="r">${pts(r.pf)}</td></tr>`)) +
+    `<p class="note" style="margin-top:12px">${esc(andList(B.names))}. Each season goes to the best record in games among them, and points in those games break a tie. Every game they played each other counts, playoffs included.</p><h3 style="margin-top:28px">By season</h3>` +
+    table([['Season'], ['Winner'], ...B.names.map((n) => [esc(n), 'r'])], B.seasons.toReversed().map((s) => `<tr><td>${s.year}</td><td class="name">${winner(s)}</td>${s.rows.map((r, i) => `<td class="r${B.names[i] === s.leader ? ' w' : ''}">${cell(r)}</td>`).join('')}</tr>`));
 }).join('');
 $('#p-rivals').innerHTML = `<h2>Head to head</h2><div class="vs"><select id="ra" aria-label="First manager">${opts(names[0])}</select><span>VS</span><select id="rb" aria-label="Second manager">${opts(names[1])}</select></div><div id="rv"></div>${groups}
 <h2>Every matchup</h2><p class="note">Row manager's record against the column manager, playoffs included. Tap a record to see the games.</p>
