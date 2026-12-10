@@ -2,11 +2,19 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 2.3.0 (2026-12-10)
 
 - `npm run yahoo` collects Yahoo seasons through Yahoo's API (with your own app's keys), saving the same files as the browser scripts: by default it refreshes the newest season's final weeks and leaves other seasons alone. `--check` writes nothing and shows what would change, plus any team-week whose starters don't add up to the score. The browser scripts stay as the fallback.
 
 - Rivalry groups: list groups of managers, each with a title, under `rivalryGroups` in `data/league.json`, and the Rivalries tab ranks each group. Each season goes to the best record in games among the group, with points in those games breaking a tie; every game between them counts, playoffs included. It lists each season's winner with everyone's record and points, and all-time titles.
+
+- Managers tab: a luck index (wins against the wins each week's scores deserved) and manager efficiency (points scored against the best lineup the roster allowed, bench points left, perfect lineups, losses the bench would have won).
+- Waivers tab: best pickups, worst drops and each manager's waiver record. It needs `data/yahoo-moves.json`, which `npm run yahoo` now saves.
+- Trades get a letter grade per side, and each manager a trade grade.
+- Tables sort when you click a column heading.
+- `scripts/refresh.sh` collects the newest season and rebuilds the site, for a weekly cron job.
+- The champions banner's hash marks line up with its yard lines.
+- Yahoo points against are rounded to cents, the tab underline and page edges line up at any display scaling, and saved trades keep their side order.
 
 ## 2.2.1 (2026-11-07)
 
