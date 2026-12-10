@@ -10,7 +10,7 @@ const team = (n, name, nick, rank, w, l, pf, pa) => ({ team: [[{ team_key: T(n) 
   { team_points: { total: String(pf) } }, { team_standings: { rank: String(rank), outcome_totals: { wins: String(w), losses: String(l), ties: 0 }, points_for: String(pf), points_against: String(pa) } }] });
 const player = (key, name, pos, slot, pts, extra = []) => ({ player: [[{ player_key: `461.p.${key}` }, { player_id: String(key) }, { name: { full: name } }, { editorial_team_full_name: 'Los Angeles Chargers' }, { display_position: pos }, ...extra],
   { selected_position: [{ coverage_type: 'week' }, { position: slot }] }, { player_points: { coverage_type: 'week', total: String(pts) } }] });
-const at = new Date(2026, 10, 21, 23, 2).getTime() / 1000;
+const at = Date.UTC(2026, 10, 22, 4, 2) / 1000; // Nov 21, 11:02 pm Eastern
 const RAW = {
   'games;game_codes=nfl;seasons=2026': { games: list([{ game: [{ game_key: '461', code: 'nfl', season: '2026' }] }]) },
   'league/461.l.7': { league: [{ ...meta, start_week: '1', end_week: '2', current_week: '2', is_finished: 0 }] },
@@ -30,6 +30,12 @@ const RAW = {
     { players: list([{ player: [[{ player_key: '461.p.9' }, { name: { full: 'Gabe Davis' } }, { display_position: 'WR' }], { transaction_data: [{ type: 'trade', source_team_key: T(2), destination_team_key: T(1) }] }] },
       { player: [[{ player_key: '461.p.8' }, { name: { full: 'Joshua Dobbs' } }, { display_position: 'QB' }], { transaction_data: [{ type: 'trade', source_team_key: T(1), destination_team_key: T(2) }] }] }]) }] },
     { transaction: [{ type: 'trade', status: 'proposed', timestamp: String(at), trader_team_key: T(1), tradee_team_key: T(2) }] }]) }] },
+  'league/461.l.7/transactions;types=add,drop': { league: [meta, { transactions: list([
+    { transaction: [{ type: 'drop', status: 'successful', timestamp: String(at + 60) }, { players: list([
+      { player: [[{ name: { full: 'Short' } }, { display_position: 'QB' }], { transaction_data: { type: 'drop', source_type: 'team', source_team_key: T(2), destination_type: 'waivers' } }] }]) }] },
+    { transaction: [{ type: 'add/drop', status: 'successful', timestamp: String(at) }, { players: list([
+      { player: [[{ name: { full: 'Chargers' } }, { display_position: 'DEF' }], { transaction_data: [{ type: 'add', source_type: 'waivers', destination_type: 'team', destination_team_key: T(1) }] }] },
+      { player: [[{ name: { full: 'Bench Guy' } }, { display_position: 'WR' }], { transaction_data: [{ type: 'drop', source_type: 'team', source_team_key: T(1), destination_type: 'waivers' }] }] }]) }] }]) }] },
 };
 
 function stub({ fail = {} } = {}) {
@@ -74,7 +80,7 @@ test('a season collects into the same shapes the browser scripts save, final wee
   const { fetch } = stub();
   const get = yahooClient(env, { fetch, wait: async () => {} });
   const old = { year: 2026, leagueId: 190200, playoffsText: 'Playoffs: 2 teams', teams: [{ id: 2, manager: 'Robert' }], draft: [{ round: 2, pick: 1, keeper: true }] };
-  const { season, lineups, trades } = await collectSeason(get, 2026, 7, old);
+  const { season, lineups, trades, moves } = await collectSeason(get, 2026, 7, old);
   assert.deepEqual(season.teams, [
     { id: 1, name: 'Ann FC', manager: 'ann', rank: 1, wins: 1, losses: 0, ties: 0, pf: 100.5, pa: 90 },
     { id: 2, name: 'Bobcats', manager: 'Robert', rank: 2, wins: 0, losses: 1, ties: 0, pf: 90, pa: 100.5 }]); // a manager already saved keeps his name
@@ -91,23 +97,29 @@ test('a season collects into the same shapes the browser scripts save, final wee
     { team: 2, players: [['Joshua Dobbs', 'QB']], picks: ['Round 6'] },
     { team: 1, players: [['Gabe Davis', 'WR']], picks: ['Round 3 (from Third Team)'] }], date: 'Nov 21, 11:02 pm' }]);
 
+  assert.deepEqual(moves, [ // oldest first
+    { date: 'Nov 21, 11:02 pm', team: 1, adds: [['Chargers', 'DEF', 'waivers']], drops: [['Bench Guy', 'WR']] },
+    { date: 'Nov 21, 11:03 pm', team: 2, adds: [], drops: [['Short', 'QB']] }]);
+
   // Merging replaces only this season; the check reports what changes and starters that don't add up.
   const files = { history: [{ year: 2025 }, { year: 2026, teams: [{ id: 1, name: 'Ann' }, { id: 2, name: 'Bobcats' }], weeks: [{ week: 1, games: [[{ team: 1, points: 100.5 }, { team: 2, points: 89 }]] }] }],
     lineups: { 2025: ['keep'], 2026: [{ w: 1, t: 1, p: [[30977, 'Josh Allen', 'QB', 95.5], [null, 'Chargers', 'DEF', 5], [5, 'Bench Guy', 'BN', 12]] }] }, trades: { 2025: ['keep'], 2026: [] } };
-  const got = { season, lineups, trades };
+  const got = { season, lineups, trades, moves };
   const merged = merge(files, got);
   assert.deepEqual(merged.history.map((s) => s.year), [2025, 2026]);
   assert.equal(merged.history[1], season);
   assert.deepEqual([merged.lineups[2025], merged.trades[2025], merged.lineups[2026]], [['keep'], ['keep'], lineups]);
+  assert.deepEqual(merged.moves, { 2026: moves });
   assert.deepEqual(check(files, got), [
     'Team names: 1', '  1: Ann -> Ann FC',
     'Scores: 1', '  week 1, team 2: 89 -> 90',
     'Lineups: 1', '  week 1, team 2 (new)',
     'Trades: 1', '  new or changed: Nov 21, 11:02 pm',
+    'Adds and drops: 2 (saved: 0)',
     'Starters not adding up to the team score: 1', '  week 1, team 2: starters 80.00, score 90']);
 });
 
 test('trade dates read like Yahoo shows them', () => {
-  assert.equal(tradeDate(new Date(2026, 8, 6, 0, 7).getTime() / 1000), 'Sep 6, 12:07 am');
-  assert.equal(tradeDate(new Date(2026, 9, 20, 9, 15).getTime() / 1000), 'Oct 20, 9:15 am');
+  assert.equal(tradeDate(Date.UTC(2026, 8, 6, 4, 7) / 1000), 'Sep 6, 12:07 am');
+  assert.equal(tradeDate(Date.UTC(2026, 9, 20, 13, 15) / 1000), 'Oct 20, 9:15 am');
 });

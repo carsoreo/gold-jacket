@@ -2,7 +2,8 @@
 // trades = { [year]: [{ date, sides: [{ team, players: [[name, pos]], picks: ['Round 4 (from X)'] }] }] }
 // Each side lists what that team received. A trade is judged by the points its players scored in the
 // receiving team's starting lineup for the rest of that season; draft picks are listed but not scored.
-import { lineupRows } from './players.js';
+// Each side of a scored trade gets a letter grade for how far ahead or behind it came out, against the league's usual gap.
+import { lineupRows, gradeFor } from './players.js';
 
 const round2 = (n) => Math.round(n * 100) / 100;
 const clean = (n) => n.replace(/[\uE000-\uF8FF]/g, '').replace(/\s+/g, ' ').trim();
@@ -47,11 +48,17 @@ export function tradeStats(history, lineups, trades, top = 10) {
     }
   }
 
-  // Per manager: trades made, record in scored trades, and net points gained.
+  // Grades: a side's points gained over the other side, measured in the league's typical gap (the nets average zero).
+  const scored = list.filter((t) => t.week != null && t.sides.length === 2 && t.sides.every((x) => x.players.length));
+  const sd = Math.sqrt(scored.reduce((a, t) => a + (t.sides[0].points - t.sides[1].points) ** 2, 0) / (scored.length || 1)) || 1;
+  for (const t of scored) t.sides.forEach((side, i) => { side.grade = gradeFor((side.points - t.sides[1 - i].points) / sd); });
+
+  // Per manager: trades made, record in scored trades, net points gained and a grade for his average trade.
   const managers = {};
   for (const t of list) t.sides.forEach((side, i) => {
     const m = (managers[side.manager] ??= { manager: side.manager, trades: 0, wins: 0, losses: 0, net: 0 });
     m.trades++;
+    if (side.grade) m.scored = (m.scored ?? 0) + 1;
     if (t.winner == null) return;
     if (t.winner === i) m.wins++; else m.losses++;
     m.net = round2(m.net + side.points - t.sides[1 - i].points);
@@ -59,10 +66,14 @@ export function tradeStats(history, lineups, trades, top = 10) {
   const partners = Object.entries(Object.groupBy(list.filter((t) => t.sides.length === 2), (t) => t.sides.map((x) => x.manager).toSorted().join(' & ')))
     .map(([pair, ts]) => ({ pair, trades: ts.length })).toSorted((a, b) => b.trades - a.trades).slice(0, 5);
 
+  // Managers are graded against each other: points gained per scored trade, set against the league's average and spread.
+  const avgs = Object.values(managers).filter((m) => m.scored).map((m) => m.net / m.scored);
+  const mean = avgs.reduce((x, y) => x + y, 0) / (avgs.length || 1);
+  const spread = Math.sqrt(avgs.reduce((x, y) => x + (y - mean) ** 2, 0) / (avgs.length || 1)) || 1;
   return {
     trades: list.toSorted((a, b) => b.year - a.year),
     lopsided: list.filter((t) => t.winner != null).toSorted((a, b) => b.margin - a.margin).slice(0, top),
-    managers: Object.values(managers).toSorted((a, b) => b.net - a.net),
+    managers: Object.values(managers).map(({ scored: n, ...m }) => ({ ...m, grade: n ? gradeFor((m.net / n - mean) / spread) : null })).toSorted((a, b) => b.net - a.net),
     partners,
   };
 }
