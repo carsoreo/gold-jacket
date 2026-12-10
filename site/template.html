@@ -52,12 +52,11 @@
   h3 { margin: 0 0 8px; font: 800 16px var(--label); letter-spacing: .12em; text-transform: uppercase; }
   .note { color: var(--chalk-2); margin: -4px 0 14px; max-width: 62ch; }
 
-  /* Hash rail: the field's tick marks */
-  .hash { height: 12px; background: repeating-linear-gradient(90deg, var(--chalk) 0 2px, transparent 2px 20px); opacity: .55; }
-
   /* Champions as yard markers, one yard line per season */
   .markers { display: flex; overflow-x: auto; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter); scrollbar-width: none; }
-  .marker { flex: 1 0 116px; padding: 18px 14px 16px; border-left: 2px solid var(--chalk); }
+  /* Five hash marks between each pair of yard lines, drawn per marker so they always line up with the lines */
+  .marker { flex: 1 0 116px; padding: 18px 14px 32px; border-left: 2px solid var(--chalk);
+    background: linear-gradient(90deg, transparent calc(50% - 1px), color-mix(in srgb, var(--chalk) 55%, transparent) 0 calc(50% + 1px), transparent 0) left bottom / 20% 12px repeat-x; background-origin: padding-box; background-clip: padding-box; }
   .marker:last-child { border-right: 2px solid var(--chalk); }
   .marker .yr { font: 400 44px/1 var(--stencil); }
   .marker .who { margin-top: 8px; font: 800 17px var(--label); letter-spacing: .1em; text-transform: uppercase; color: var(--flag); }
@@ -231,7 +230,6 @@ $('#p-hall').innerHTML = `<h2>Champions</h2>
   const t = s.teams.find((x) => x.rank === 1);
   return `<div class="marker"><div class="yr">${s.year}</div><div class="who">${esc(t?.manager)}</div><div class="tm">${esc(t?.name)}</div></div>`;
 }).join('')}</div>
-<div class="hash"></div>
 <h2>All-time standings</h2>
 ${table([['Manager'], ['Titles', 'r'], ['Record', 'r'], ['Win %', 'r'], ['Points for', 'r'], ['Finals', 'r'], ['Avg finish', 'r'], ['Seasons', 'r']],
   D.managers.map((m) => `<tr><td class="name">${esc(m.manager)}</td><td class="r" data-v="${m.titles.length}">${cups(m.titles.length)}</td><td class="r" data-v="${m.wins}">${rec(m.wins, m.losses, m.ties)}</td><td class="r">${m === leader ? `<span class="flag">${pct(m.winPct)}</span>` : pct(m.winPct)}</td><td class="r">${pts(m.pf)}</td><td class="r">${m.finals}</td><td class="r">${m.avgFinish == null ? '–' : m.avgFinish.toFixed(2)}</td><td class="r">${m.seasons}</td></tr>`), 'sort')}
@@ -423,13 +421,11 @@ $('#p-drafts').addEventListener('click', (e) => { const b = e.target.closest('bu
 draftManagers($('#dy').value); draft($('#dy').value);
 
 const start = tabs.some(([id]) => id === location.hash.slice(1)) ? location.hash.slice(1) : 'hall';
-// First paint: place the bar without sliding, then lay the field once (champions in a stagger, the hash rail chalked left to right).
+// First paint: place the bar without sliding, then lay the field once (champions in a stagger).
 $('#bar').style.transition = 'none'; show(start, false);
 document.fonts?.ready.then(() => { show(start, false); requestAnimationFrame(() => ($('#bar').style.transition = '')); });
 if (start === 'hall') {
   document.querySelectorAll('.marker').forEach((m, i) => enter(m, { y: 10, ms: 450, delay: 80 + Math.min(i, 6) * 50 }));
-  const hash = $('.hash');
-  if (hash?.animate) hash.animate(calm.matches ? [{ opacity: 0 }, { opacity: .55 }] : [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: calm.matches ? 150 : 700, delay: 200, easing: EASE_OUT, fill: 'backwards' });
 }
 </script>
 </body>
