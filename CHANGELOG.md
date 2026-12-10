@@ -4,6 +4,8 @@ Versions follow [semantic versioning](https://semver.org).
 
 ## Unreleased
 
+- `npm run yahoo` collects Yahoo seasons through Yahoo's API (with your own app's keys), saving the same files as the browser scripts: by default it refreshes the newest season's final weeks and leaves other seasons alone. `--check` writes nothing and shows what would change, plus any team-week whose starters don't add up to the score. The browser scripts stay as the fallback.
+
 - Rivalry groups: list groups of managers, each with a title, under `rivalryGroups` in `data/league.json`, and the Rivalries tab ranks each group. Each season goes to the best record in games among the group, with points in those games breaking a tie; every game between them counts, playoffs included. It lists each season's winner with everyone's record and points, and all-time titles.
 
 ## 2.2.1 (2026-11-07)
