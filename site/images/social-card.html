@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- The picture chat apps show for a link to the site, and the phone home-screen icon. Rendered by hand with a browser tool
+     (the README has the commands) to social-card.png and apple-touch-icon.png. It names no league, so every site can use it. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Social card</title>
+<style>
+  @font-face { font-family: Stencil; src: url(../fonts/saira-stencil-one-400.woff2); }
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1200px; background: #1e4d2b; color: #f4f4ee; }
+  #card { position: relative; width: 1200px; height: 630px; overflow: hidden; }
+  .end { position: relative; height: 420px; background: #0f2a18; border-bottom: 12px solid #f4f4ee; padding: 58px 72px 0; }
+  h1 { font: 400 178px/.86 Stencil; letter-spacing: -.01em; text-transform: uppercase; }
+  .end svg { position: absolute; right: 72px; top: 78px; width: 250px; height: 250px; color: #e8c547; }
+  .field { display: flex; height: 210px; padding: 0 72px; }
+  .yard { position: relative; flex: 1; border-left: 4px solid #f4f4ee; padding: 34px 0 0 22px; font: 400 80px/1 Stencil; }
+  .yard:last-child { border-right: 4px solid #f4f4ee; }
+  /* The same hash marks as the champions strip */
+  .yard::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 26px; background: linear-gradient(90deg, transparent calc(50% - 2px), #949f94 0 calc(50% + 2px), transparent 0) 0 0 / 20% 100% repeat-x; }
+  #icon { position: relative; width: 180px; height: 180px; background: #0f2a18; color: #e8c547; }
+  #icon svg { position: absolute; left: 34px; top: 22px; width: 112px; height: 112px; }
+  #icon i { position: absolute; left: 0; right: 0; bottom: 0; height: 20px; background: #f4f4ee; }
+</style>
+<div id="card">
+  <div class="end"><h1>Hall of<br>Fame</h1><svg viewBox="0 0 16 16"><use href="#cup"/></svg></div>
+  <div class="field"><div class="yard">10</div><div class="yard">20</div><div class="yard">30</div><div class="yard">40</div><div class="yard">50</div></div>
+</div>
+<div id="icon"><svg viewBox="0 0 16 16"><use href="#cup"/></svg><i></i></div>
+<svg width="0" height="0"><symbol id="cup" viewBox="0 0 16 16"><path fill="currentColor" d="M4 1h8v1h3v2.5A3.5 3.5 0 0 1 11.7 8 4 4 0 0 1 9 10v2h2.5v2h-7v-2H7v-2a4 4 0 0 1-2.7-2A3.5 3.5 0 0 1 1 4.5V2h3V1zm0 2.5H2.5v1A2 2 0 0 0 4 6.4V3.5zm8 0v2.9a2 2 0 0 0 1.5-1.9v-1H12z"/></symbol></svg>
+</html>

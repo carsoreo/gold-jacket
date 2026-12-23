@@ -2,13 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src SCRIPT_HASH; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0f2a18">
-<title>Hall of Fame</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira+Condensed:wght@600;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<meta name="color-scheme" content="dark">
+<!--HEAD-->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230f2a18' d='M0 0h32v32H0z'/%3E%3Cpath fill='%23f4f4ee' d='M0 28h32v4H0z'/%3E%3Cpath fill='%23e8c547' transform='translate(4 2.5) scale(1.5)' d='M4 1h8v1h3v2.5A3.5 3.5 0 0 1 11.7 8 4 4 0 0 1 9 10v2h2.5v2h-7v-2H7v-2a4 4 0 0 1-2.7-2A3.5 3.5 0 0 1 1 4.5V2h3V1zm0 2.5H2.5v1A2 2 0 0 0 4 6.4V3.5zm8 0v2.9a2 2 0 0 0 1.5-1.9v-1H12z'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
+  /*FONTS*/
   :root {
     --turf: #1e4d2b; --endzone: #0f2a18; --turf-hi: #245a33;
     --chalk: #f4f4ee; --chalk-2: #c9d6cb; --chalk-3: #a3b9a7; --line: rgba(244, 244, 238, .22);
@@ -17,416 +19,921 @@
     --gutter: clamp(16px, 4vw, 32px);
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
     --edge: max(var(--gutter), calc((100% - 1040px) / 2 + var(--gutter))); /* lines frame edges up with main; % not vw, which counts the scrollbar and sat 8px off */
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='12'%3E%3Cpath d='M1 1l5 5-5 5' fill='none' stroke='%23f4f4ee' stroke-width='2'/%3E%3C/svg%3E");
   }
   * { box-sizing: border-box; }
-  html { scrollbar-color: var(--chalk-3) var(--endzone); scrollbar-gutter: stable; }
+  html { background: var(--endzone); scrollbar-color: var(--chalk-3) var(--endzone); scrollbar-gutter: stable; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   body { margin: 0; background: var(--turf); color: var(--chalk); font: 400 15px/1.5 var(--body); -webkit-font-smoothing: antialiased; caret-color: var(--flag); }
   ::selection { background: var(--flag); color: var(--endzone); }
   :focus-visible { outline: 2px solid var(--flag); outline-offset: 2px; }
   a { color: inherit; text-underline-offset: 3px; }
+  svg.i { width: 18px; height: 18px; flex: none; display: block; }
+  .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .skip { position: absolute; left: 0; top: 0; z-index: 9; padding: 12px 16px; background: var(--flag); color: var(--endzone); font: 800 15px var(--label); letter-spacing: .1em; text-transform: uppercase; transform: translateY(-110%); }
+  .skip:focus { transform: none; }
+  noscript p { margin: 0; padding: 32px var(--gutter); font-size: 17px; }
+  /* No grey tap boxes on phones; keyboard focus still shows */
+  button, select, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 
   /* End zone */
-  .endzone { background: var(--endzone); padding: clamp(28px, 6vw, 56px) var(--edge) 22px; border-bottom: 6px solid var(--chalk); }
-  .endzone h1 { margin: 0; font: 400 clamp(60px, 15vw, 96px)/.88 var(--stencil); letter-spacing: -.01em; text-transform: uppercase; text-wrap: balance; }
-  .endzone p { margin: 12px 0 0; font: 600 15px var(--label); letter-spacing: .14em; text-transform: uppercase; color: var(--chalk-2); text-wrap: balance; }
+  .endzone { position: relative; background: var(--endzone); padding: clamp(28px, 6vw, 56px) var(--edge) 28px; }
+  .endzone h1 { margin: 0; font: 400 clamp(60px, 15vw, 96px)/.88 var(--stencil); letter-spacing: -.01em; text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; }
+  /* Each fact carries its own dot, and the box clips the dot of whichever one starts a line */
+  .endzone p { margin: 12px 0 0 -1.2em; text-wrap: balance; clip-path: inset(0 0 0 1.2em); font: 600 15px/1.6 var(--label); letter-spacing: .14em; text-transform: uppercase; color: var(--chalk-2); }
+  .endzone p > * { display: inline-block; white-space: nowrap; }
+  .endzone p > *::before { content: "·"; display: inline-block; width: 1.2em; text-align: center; color: var(--chalk-2); }
   .endzone p b { color: var(--flag); font-weight: 800; }
+  .goal { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: var(--chalk); transform-origin: 0 50%; }
 
   /* Tab rail */
-  nav { position: sticky; top: 0; z-index: 5; background: var(--turf); border-bottom: 2px solid var(--chalk); }
-  nav .in { position: relative; display: flex; gap: clamp(14px, 4vw, 36px); padding: 0 var(--gutter); overflow-x: auto; scrollbar-width: none; padding-inline: var(--edge); }
-  nav button { flex: none; background: none; border: 0; padding: 14px 0 12px; color: var(--chalk-2); font: 800 15px var(--label); letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
-  nav button { transition: color .15s ease; }
-  /* No grey tap boxes on phones; keyboard focus still shows */
-  button, select { -webkit-tap-highlight-color: transparent; }
+  nav { --gap: clamp(16px, 4vw, 36px); position: sticky; top: 0; z-index: 5; background: var(--turf); border-bottom: 2px solid var(--chalk); }
+  nav .in { position: relative; display: flex; min-height: 50px; overflow-x: auto; scrollbar-width: none; padding-inline: calc(var(--edge) - var(--gap) / 2); }
+  nav .in::-webkit-scrollbar, .markers::-webkit-scrollbar { display: none; }
+  nav .in button { flex: none; min-height: 50px; background: none; border: 0; padding: 2px calc(var(--gap) / 2) 0; color: var(--chalk-2); font: 800 15px var(--label); letter-spacing: .14em; text-transform: uppercase; cursor: pointer; transition: color .15s ease; }
+  nav .in button:focus-visible { outline-offset: -4px; }
+  nav .in button[aria-selected="true"], nav .in button:active { color: var(--chalk); }
   /* Sideways swipes stay in the strip instead of going Back or rubber-banding the page */
   nav .in, .markers, .wrap { overscroll-behavior-x: contain; }
-  @media (hover: hover) and (pointer: fine) { nav button:hover { color: var(--chalk); } }
-  nav button[aria-selected="true"] { color: var(--chalk); }
-  /* 1px bar scaled to the tab's width, so the slide is transform-only */
   /* 100px scaled down, not 1px scaled up: at 150% display scaling a 1px bar rounds to 2 device pixels and drew a third too long. */
   nav .bar { position: absolute; bottom: -2px; left: 0; width: 100px; height: 4px; background: var(--flag); transform-origin: 0 0; transition: transform .25s var(--ease-in-out); }
 
-  main { max-width: 1040px; margin: 0 auto; padding: 0 var(--gutter) 72px; }
+  /* A strip that scrolls sideways ends in a chevron on open turf, on whichever side has more */
+  .more { position: absolute; top: 0; z-index: 3; width: 40px; padding: 0; border: 0; background: var(--turf) var(--chevron) no-repeat center; cursor: pointer; opacity: 0; visibility: hidden; transition: opacity .15s ease, visibility 0s .15s; }
+  .more.next { right: 0; } .more.prev { left: 0; transform: scaleX(-1); }
+  .has-next > .more.next, .has-prev > .more.prev { opacity: 1; visibility: visible; transition: opacity .15s ease; }
+  nav .more { bottom: 0; width: 44px; }
+
+  main { container-type: inline-size; overflow-x: clip; }
+  main.empty { min-height: 100vh; } /* keeps the footer out of sight until there is something above it */
+  .col { max-width: 1040px; margin: 0 auto; padding: 0 var(--gutter) 72px; }
   section[hidden] { display: none; }
-  h2 { margin: 48px 0 12px; font: 800 22px var(--label); letter-spacing: .12em; text-transform: uppercase; }
-  h3 { margin: 0 0 8px; font: 800 16px var(--label); letter-spacing: .12em; text-transform: uppercase; }
-  .note { color: var(--chalk-2); margin: -4px 0 14px; max-width: 62ch; }
+  section:focus-visible { outline-offset: -2px; }
+  h2 { margin: 48px 0 12px; font: 800 22px/1.25 var(--label); letter-spacing: .12em; text-transform: uppercase; text-wrap: balance; }
+  h3 { margin: 0; font: 800 16px/1.3 var(--label); letter-spacing: .12em; text-transform: uppercase; }
+  .note { color: var(--chalk-2); margin: -4px 0 14px; max-width: 62ch; text-wrap: pretty; }
+  .scroll + .note, .callout + .note { margin-top: 14px; }
+  .scroll + h3, .note + h3 { margin: 32px 0 4px; }
 
   /* Champions as yard markers, one yard line per season */
   .markers { display: flex; overflow-x: auto; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter); scrollbar-width: none; }
+  .marker { position: relative; flex: 1 0 116px; padding: 18px 14px 32px; color: inherit; text-decoration: none; }
+  .marker:focus-visible { outline-offset: -4px; }
+  .marker .yl { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; background: var(--chalk); transform-origin: 50% 0; }
+  .marker .yl.end { left: auto; right: 0; }
   /* Five hash marks between each pair of yard lines, drawn per marker so they always line up with the lines */
-  .marker { flex: 1 0 116px; padding: 18px 14px 32px; border-left: 2px solid var(--chalk);
-    background: linear-gradient(90deg, transparent calc(50% - 1px), color-mix(in srgb, var(--chalk) 55%, transparent) 0 calc(50% + 1px), transparent 0) left bottom / 20% 12px repeat-x; background-origin: padding-box; background-clip: padding-box; }
-  .marker:last-child { border-right: 2px solid var(--chalk); }
-  .marker .yr { font: 400 44px/1 var(--stencil); }
-  .marker .who { margin-top: 8px; font: 800 17px var(--label); letter-spacing: .1em; text-transform: uppercase; color: var(--flag); }
-  .marker .tm { font-size: 13px; color: var(--chalk-2); line-height: 1.3; }
+  .marker .hash { position: absolute; left: 2px; right: 0; bottom: 0; height: 12px; background: linear-gradient(90deg, transparent calc(50% - 1px), color-mix(in srgb, var(--chalk) 55%, transparent) 0 calc(50% + 1px), transparent 0) 0 0 / 20% 100% repeat-x; }
+  .marker .yr { display: block; font: 400 44px/1 var(--stencil); }
+  .marker .who { display: block; margin-top: 8px; font: 800 17px/1.25 var(--label); letter-spacing: .1em; text-transform: uppercase; color: var(--flag); overflow-wrap: anywhere; }
+  .marker .tm { display: block; font-size: 13px; color: var(--chalk-2); line-height: 1.3; overflow-wrap: anywhere; }
   .marker.live .yr { color: var(--chalk-3); }
   .marker.live .who { color: var(--chalk-2); }
-  @media (max-width: 480px) { .marker { flex-basis: 96px; padding-inline: 10px; } .marker .yr { font-size: clamp(32px, 9vw, 44px); } }
+  @media (max-width: 480px) { .marker { flex-basis: 104px; padding-inline: 10px; } .marker .yr { font-size: clamp(32px, 9vw, 44px); } }
 
   /* Tables: one size, rank carried by weight, case and the flag */
-  .wrap { overflow-x: auto; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter); }
-  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  th, td { padding: 9px 8px; text-align: left; white-space: nowrap; }
-  th { font: 800 13px var(--label); letter-spacing: .12em; text-transform: uppercase; color: var(--chalk-2); border-bottom: 2px solid var(--chalk); }
-  td { border-bottom: 1px solid var(--line); }
+  .scroll { position: relative; margin: 0 calc(var(--gutter) * -1); }
+  .scroll > .more { width: 32px; height: 44px; background-position: 60% center; }
+  .wrap { overflow-x: auto; padding: 0 var(--gutter); scrollbar-width: thin; scrollbar-color: var(--chalk-3) transparent; }
+  .wrap:focus-visible { outline-offset: -2px; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; } /* not collapse: pinned cells would cover the row lines */
+  /* Whole-pixel line heights: on a fractional row a pinned cell's line lands a pixel off its neighbours' */
+  th, td { padding: 9px 8px; text-align: left; white-space: nowrap; line-height: 22px; }
+  th { font: 800 13px/1.4 var(--label); letter-spacing: .12em; text-transform: uppercase; color: var(--chalk-2); }
+  thead th { height: 46px; border-bottom: 2px solid var(--chalk); vertical-align: middle; }
+  td, tbody th { border-bottom: 1px solid var(--line); }
+  tbody tr { background: var(--turf); }
   th:first-child, td:first-child { padding-left: 0; }
+  th:last-child, td:last-child { padding-right: 0; }
   /* Names stay put while numbers scroll sideways on phones */
   .wrap th:first-child, .wrap td:first-child { position: sticky; left: 0; z-index: 1; background: var(--turf); }
-  .wrap th:first-child::before, .wrap td:first-child::before { content: ""; position: absolute; top: 0; bottom: 0; right: 100%; width: var(--gutter); background: var(--turf); }
-  /* Sortable columns: the heading is a button, the arrow shows the order */
-  th button { background: none; border: 0; padding: 0; margin: 0; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
-  th button::after { content: "↕"; display: inline-block; width: 1em; margin-left: 2px; text-align: center; color: var(--chalk-3); }
+  .wrap th:first-child::before, .wrap td:first-child::before { content: ""; position: absolute; top: 0; bottom: -2px; right: 100%; z-index: -1; width: var(--gutter); background: var(--turf); }
+  .has-prev th:first-child::after, .has-prev td:first-child::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 1px; background: var(--chalk-3); }
+  /* Sortable columns: the heading is a button that fills its cell, and the arrow shows the order */
+  thead th:has(button) { padding-block: 0; }
+  th button { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; margin: 0 -8px; padding: 0 8px; background: none; border: 0; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+  th:first-child button { margin-left: 0; padding-left: 0; }
+  th:last-child button { margin-right: 0; padding-right: 0; }
+  th button:focus-visible { outline-offset: -3px; }
+  th.r button { flex-direction: row-reverse; } /* arrow first, so the words sit over the numbers */
+  th button::after { content: ""; flex: none; width: 8px; height: 12px; background: var(--chalk-3); --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='12'%3E%3Cpath d='M4 0l4 5H0zM4 12L0 7h8z'/%3E%3C/svg%3E"); -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; transition: transform .2s var(--ease-out); }
   th[aria-sort] button { color: var(--chalk); }
-  th[aria-sort="ascending"] button::after { content: "↑"; color: var(--flag); }
-  th[aria-sort="descending"] button::after { content: "↓"; color: var(--flag); }
-  @media (hover: hover) and (pointer: fine) { th button:hover { color: var(--chalk); } }
+  th[aria-sort] button::after { background: var(--chalk); --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='12'%3E%3Cpath d='M3 0h2v7h3l-4 5-4-5h3z'/%3E%3C/svg%3E"); }
+  th[aria-sort="ascending"] button::after { transform: rotate(180deg); }
   .r { text-align: right; }
   td.name { font-weight: 700; }
   .dim { color: var(--chalk-2); }
-  .flag { background: var(--flag); color: var(--endzone); font-weight: 700; padding: 1px 5px; border-radius: 2px; }
-  .grade { font: 400 18px/1 var(--stencil); }
-  span.grade { margin-left: 4px; color: var(--chalk-2); }
+  .flag { background: var(--flag); color: var(--endzone); font-weight: 700; padding: 1px 5px; margin-right: -5px; border-radius: 2px; } /* the paint overhangs, so the digits still line up */
+  td:not(.r) > .flag { margin: 0 0 0 -5px; }
+  td.grade, span.grade { font: 400 18px/1 var(--stencil); }
   .trophy { width: 14px; height: 14px; vertical-align: -2px; color: var(--flag); }
   .trophies { display: inline-flex; gap: 2px; }
+  .sub { display: none; }
 
-  /* Record book */
-  .board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 8px 40px; }
-  .rec { padding-top: 14px; border-top: 2px solid var(--chalk); margin-top: 24px; }
+  /* Record lists */
+  .board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 0 40px; align-items: start; }
+  .rec { position: relative; padding-top: 14px; margin-top: 36px; scroll-margin-top: 64px; }
+  .rec::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--chalk); transform-origin: 0 50%; }
+  .rec.at::before { background: var(--flag); }
+  .rec > .note { margin: 2px 0 4px; }
+  .rh { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
   .rec ol { list-style: none; margin: 0; padding: 0; }
-  .rec li { display: grid; grid-template-columns: 34px 92px 1fr; align-items: baseline; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .rec li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: baseline; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
   .rec li .n { font: 400 26px/1 var(--stencil); color: var(--chalk-2); }
-  .rec li .v { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
-  .rec li:first-child .v { justify-self: end; background: var(--flag); color: var(--endzone); padding: 0 5px; border-radius: 2px; }
-  .rec li .d small { display: block; color: var(--chalk-2); font-size: 13px; }
-  .po { display: inline-block; margin-left: 6px; font: 800 11px var(--label); letter-spacing: .12em; text-transform: uppercase; color: var(--endzone); background: var(--chalk-2); padding: 0 5px; border-radius: 2px; vertical-align: 1px; }
+  .rec li .v { font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .rec ol:first-of-type li:first-child .v { background: var(--flag); color: var(--endzone); padding: 0 5px; border-radius: 2px; }
+  .rec li .d { overflow-wrap: anywhere; }
+  .rec li .d small { display: block; color: var(--chalk-2); font-size: 13px; line-height: 1.45; text-wrap: pretty; }
+  .rest-toggle { display: none; min-height: 44px; padding: 0; background: none; border: 0; color: var(--chalk); font: 800 14px var(--label); letter-spacing: .12em; text-transform: uppercase; text-decoration: underline; text-decoration-color: var(--chalk-3); text-underline-offset: 4px; cursor: pointer; }
+  @media (max-width: 699px) { .rest-toggle { display: block; } }
+  @media (min-width: 900px) {
+    .rec.pair { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; }
+    .rec.pair > .rh, .rec.pair > .note { grid-column: 1 / -1; }
+  }
+  .po { display: inline-block; margin-left: 6px; font: 800 11px/1.5 var(--label); letter-spacing: .12em; text-transform: uppercase; color: var(--endzone); background: var(--chalk-2); padding: 0 5px; border-radius: 2px; vertical-align: 1px; }
+
+  /* Heading with its choices beside it, and the link button at the far end */
+  .picker { display: flex; align-items: center; gap: 12px; margin: 40px 0 12px; flex-wrap: wrap; scroll-margin-top: 64px; }
+  .picker h2 { margin: 0; }
+  .picker .copy { margin-left: auto; }
+  #rj { flex: 0 1 230px; min-width: 120px; width: 0; }
+  select { appearance: none; min-height: 44px; max-width: 100%; background: var(--endzone) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23f4f4ee' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center; color: var(--chalk); border: 2px solid var(--chalk); border-radius: 2px; padding: 0 36px 0 12px; font: 800 16px var(--label); letter-spacing: .1em; text-overflow: ellipsis; cursor: pointer; transition: transform .16s var(--ease-out); }
+  .copy { position: relative; display: inline-flex; align-items: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0; background: none; border: 0; color: var(--chalk-2); font: 800 14px var(--label); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; cursor: pointer; transition: transform .16s var(--ease-out), color .15s ease; }
+  .copy .todo, .copy .done { display: inline-flex; align-items: center; gap: 8px; }
+  .copy .done, .copy.ok .todo { display: none; }
+  .copy.ok { color: var(--flag); } .copy.ok .done { display: inline-flex; }
+  .copy.icon { justify-content: flex-end; margin: -8px 0; color: var(--chalk-3); }
+  .copy.icon .done { position: absolute; right: 0; top: 0; bottom: 0; padding-left: 12px; background: var(--turf); }
+  .linkbox { flex-basis: 100%; width: 100%; min-height: 44px; margin: 4px 0; padding: 0 12px; background: var(--endzone); color: var(--chalk); border: 2px solid var(--chalk); border-radius: 2px; font: 400 16px var(--body); grid-column: 1 / -1; }
+  select:active, .copy:active, .rest-toggle:active { transform: scale(.97); }
+  @media (max-width: 560px) {
+    .picker.two { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+    .picker.two .copy { order: -1; justify-self: end; } .picker.two h2 { order: -2; } .picker.two select { width: 100%; }
+  }
 
   /* Season */
-  .picker { display: flex; align-items: center; gap: 12px; margin: 40px 0 8px; flex-wrap: wrap; }
-  .picker h2 { margin: 0; }
-  select { appearance: none; background: var(--endzone) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23f4f4ee' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center; color: var(--chalk); border: 2px solid var(--chalk); border-radius: 2px; padding: 8px 36px 8px 12px; font: 800 16px var(--label); letter-spacing: .1em; cursor: pointer; }
   .awards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 0 40px; margin: 8px 0 8px; }
-  .award { display: grid; grid-template-columns: 150px 1fr; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+  .award { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
   .award dt { font: 800 13px var(--label); letter-spacing: .12em; text-transform: uppercase; color: var(--chalk-2); }
-  .award dd { margin: 0; font-weight: 700; } .award dd small { font-weight: 400; color: var(--chalk-2); }
+  .award dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; } .award dd small { font-weight: 400; font-size: 14px; color: var(--chalk-2); }
   .award.top dd { color: var(--flag); }
-  .grades .award { grid-template-columns: 44px 1fr; }
+  .grades .award { grid-template-columns: 32px 1fr; padding: 0; }
   .grades .award dt { font: 400 26px/1 var(--stencil); letter-spacing: 0; color: var(--chalk); }
 
-  button.link { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--chalk-3); text-underline-offset: 3px; }
-  @media (hover: hover) and (pointer: fine) { button.link:hover { text-decoration-color: var(--flag); } }
-  .callout { display: flex; align-items: center; gap: 20px; padding: 16px 0 18px; border-top: 2px solid var(--chalk); border-bottom: 1px solid var(--line); }
-  .callout .big { font: 400 clamp(56px, 14vw, 88px)/1 var(--stencil); color: var(--flag); }
-  .callout b { font: 800 22px var(--label); letter-spacing: .08em; text-transform: uppercase; }
-  .callout small { display: block; color: var(--chalk-2); }
+  /* Playoff bracket: the chalk line between two teams runs on to the round after */
+  .bracket { --g: 40px; display: flex; gap: var(--g); margin-top: 4px; }
+  .round { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+  .round h3 { font-size: 13px; color: var(--chalk-2); padding-bottom: 8px; border-bottom: 2px solid var(--chalk); }
+  .round h3 small { font: inherit; font-weight: 600; letter-spacing: .08em; }
+  .round ol { flex: 1; display: flex; flex-direction: column; list-style: none; margin: 0; padding: 6px 0 0; }
+  .tie { position: relative; flex: 1; display: grid; align-content: center; padding: 8px 0; }
+  .tie .s { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; height: 30px; line-height: 30px; color: var(--chalk-3); font-variant-numeric: tabular-nums; }
+  .tie .s:first-child { border-bottom: 1px solid var(--chalk-3); }
+  .tie .s.won { color: var(--chalk); font-weight: 700; }
+  .tie .s span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tie .s .flag { margin: 0 0 0 -5px; line-height: 24px; align-self: center; }
+  .round:not(:last-child) .tie::after { content: ""; position: absolute; left: 100%; width: calc(var(--g) / 2); border-right: 1px solid var(--chalk-3); }
+  .round:not(:last-child) .tie:nth-child(odd)::after { top: 50%; bottom: 0; border-top: 1px solid var(--chalk-3); }
+  .round:not(:last-child) .tie:nth-child(even)::after { bottom: calc(50% - 1px); top: 0; border-bottom: 1px solid var(--chalk-3); }
+  .round:not(:first-child) .tie::before { content: ""; position: absolute; right: 100%; top: 50%; width: calc(var(--g) / 2); border-top: 1px solid var(--chalk-3); }
+  .bracket + .note { margin-top: 14px; }
+  @media (max-width: 560px) {
+    .bracket { --g: 16px; } .tie .s { gap: 4px; font-size: 14px; }
+    .round h3 { font-size: 12px; letter-spacing: .06em; } .round h3 small { display: block; }
+    .round h3 .sep { display: none; }
+  }
+
+  button.link { background: none; border: 0; min-height: 44px; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--chalk-3); text-underline-offset: 3px; }
+  .callout { position: relative; display: flex; align-items: center; gap: 20px; padding: 16px 0 18px; border-bottom: 1px solid var(--line); }
+  .callout::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--chalk); transform-origin: 0 50%; }
+  .callout .big { flex: none; font: 400 clamp(56px, 14vw, 88px)/1 var(--stencil); color: var(--flag); white-space: nowrap; }
+  .callout div { min-width: 0; }
+  .callout b { font: 800 22px/1.2 var(--label); letter-spacing: .08em; text-transform: uppercase; }
+  .callout small { display: block; margin-top: 2px; font-size: 14px; color: var(--chalk-2); text-wrap: pretty; }
+
+  /* Trades: one block per trade, each side with what it got */
+  .deals { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--chalk); }
+  .deals li { display: grid; grid-template-columns: 140px 1fr 1fr; gap: 4px 32px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .deals time { color: var(--chalk-2); }
+  .deals .side { min-width: 0; color: var(--chalk-2); }
+  .deals .side p { margin: 0; text-wrap: pretty; overflow-wrap: anywhere; }
+  .deals .nm { display: flex; align-items: baseline; gap: 8px; }
+  .deals .side.won .nm { color: var(--chalk); font-weight: 700; }
+  .deals .side .got b { font-weight: 400; color: var(--chalk); }
+  @media (max-width: 699px) { .deals li { grid-template-columns: 1fr 1fr; gap: 4px 20px; } .deals time { grid-column: 1 / -1; font-size: 13px; } }
+  @media (min-width: 900px) { .beside { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 0 56px; align-items: start; } }
 
   /* Rivalries */
-  .vs { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin: 8px 0; }
+  .vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; margin: 8px 0; }
   .vs select { width: 100%; }
   .vs span { font: 800 15px var(--label); letter-spacing: .14em; color: var(--chalk-2); }
   .score { display: flex; justify-content: center; align-items: baseline; gap: 18px; margin: 24px 0 4px; font: 400 clamp(64px, 18vw, 112px)/1 var(--stencil); }
-  .score .lead { color: var(--flag); } .score i { font-style: normal; color: var(--chalk-3); font-size: .5em; }
-  .verdict { text-align: center; margin: 0 0 20px; font: 800 15px var(--label); letter-spacing: .14em; text-transform: uppercase; color: var(--chalk-2); }
-  .matrix th, .matrix td { text-align: center; padding: 8px 6px; }
-  .matrix th:first-child, .matrix td:first-child { text-align: left; }
-  .matrix th[scope="row"] { border-bottom: 1px solid var(--line); color: var(--chalk-2); }
+  .score span { display: inline-block; } .score .lead { color: var(--flag); } .score i { font-style: normal; color: var(--chalk-3); font-size: .5em; }
+  .verdict { text-align: center; margin: 0 0 20px; font: 800 17px var(--label); letter-spacing: .14em; text-transform: uppercase; color: var(--chalk-2); }
+  #rv > .verdict { margin: 32px 0; }
+  .facts { margin: 0 0 12px; border-top: 1px solid var(--line); }
+  .facts .award { grid-template-columns: 108px minmax(0, 1fr); } .facts .award dd { font-weight: 400; }
+  @media (min-width: 900px) { .duel { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 56px; align-items: start; margin-top: 12px; } }
+  .matrix th, .matrix td { text-align: center; padding: 0 5px; height: 44px; }
+  .matrix th { letter-spacing: .08em; }
+  .matrix th:first-child { text-align: left; padding-left: 0; }
+  .matrix td { padding: 0; }
   .matrix td.self { background: var(--endzone); }
-  .matrix button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 2px 4px; border-radius: 2px; }
-  .matrix button { transition: background-color .15s ease; }
-  @media (hover: hover) and (pointer: fine) { .matrix button:hover { background: var(--turf-hi); } }
+  .matrix .hi { background: var(--turf-hi); } .matrix th.hi { color: var(--chalk); }
+  .matrix button { min-width: 44px; width: 100%; height: 44px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0 6px; }
+  .matrix button:focus-visible { outline-offset: -2px; }
+  .matrix button span { display: inline-block; padding: 1px 5px; border-radius: 2px; transition: transform .16s var(--ease-out); }
+  .matrix button:active span { transform: scale(.94); }
+  .matrix button[aria-current] span { background: var(--flag); color: var(--endzone); font-weight: 700; } /* the matchup shown above */
   .up { color: var(--chalk); font-weight: 700; } .down { color: var(--chalk-3); }
   td.w { color: var(--chalk); font-weight: 700; } td.l { color: var(--chalk-3); }
 
-  /* Draft board */
-  .draft td { white-space: normal; min-width: 116px; vertical-align: top; line-height: 1.3; }
-  .draft td small { display: block; color: var(--chalk-2); font-size: 13px; }
-  .draft th[scope="row"] { font: 400 20px var(--stencil); color: var(--chalk-3); border-bottom: 1px solid var(--line); }
+  #draft > .callout { margin-top: 24px; }
+  .pos { padding-left: 24px; }
+  /* Draft board: on a wide screen it runs on past the column to the right */
+  .draft td { white-space: normal; min-width: 112px; vertical-align: top; line-height: 20px; }
+  .draft td b { display: block; overflow-wrap: anywhere; }
+  .draft td small { display: block; color: var(--chalk-2); font-size: 13px; line-height: 18px; }
+  .draft th[scope="row"] { font: 400 20px/1 var(--stencil); color: var(--chalk-3); vertical-align: top; padding-top: 10px; }
+  @container (min-width: 1100px) { .scroll:has(.draft) { margin-right: calc(-1 * min((100cqw - 1040px) / 2 + var(--gutter), 420px)); } .draft td { min-width: 100px; } }
 
-  footer { border-top: 6px solid var(--chalk); background: var(--endzone); padding: 20px var(--gutter); font: 600 13px var(--label); letter-spacing: .14em; text-transform: uppercase; color: var(--chalk-2); text-align: center; }
-  @media (prefers-reduced-motion: reduce) { nav .bar { transition: none; } }
+  footer { border-top: 6px solid var(--chalk); background: var(--endzone); padding: 20px var(--gutter) 28px; font: 600 13px/1.7 var(--label); letter-spacing: .14em; text-transform: uppercase; color: var(--chalk-2); text-align: center; }
+  footer span { display: inline-block; margin: 0 12px; }
+
+  @media (hover: hover) and (pointer: fine) {
+    nav .in button:hover, th button:hover, .copy:hover, .rest-toggle:hover { color: var(--chalk); }
+    .copy.ok:hover { color: var(--flag); }
+    button.link:hover, .rest-toggle:hover { text-decoration-color: var(--flag); }
+    .marker:hover .who { text-decoration: underline; text-underline-offset: 4px; }
+    table:not(.matrix) tbody tr:hover > * { background: var(--turf-hi); }
+  }
+  @media (max-width: 560px) {
+    h2 { margin-top: 40px; } .picker { margin-top: 32px; }
+    /* Standings fit a phone when the team sits under its manager */
+    .standings .team { display: none; } .standings .sub { display: block; font-weight: 400; font-size: 13px; line-height: 17px; color: var(--chalk-2); white-space: normal; }
+    th, td { padding-inline: 6px; } .standings td.name { width: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) { nav .bar, select, .copy, th button::after, .matrix button span { transition: none; } select:active, .copy:active, .rest-toggle:active, .matrix button:active span { transform: none; } }
+  @media print {
+    :root { --turf: #fff; --endzone: #fff; --turf-hi: #fff; --chalk: #000; --chalk-2: #333; --chalk-3: #555; --line: #bbb; --flag: #000; }
+    nav, .copy, .more, .rest-toggle, .skip { display: none !important; }
+    .flag, .rec ol:first-of-type li:first-child .v, .matrix button[aria-current] span { background: none; color: #000; text-decoration: underline; }
+    .matrix td.self { background: #ddd; } .wrap, .markers { overflow: visible; } .rec li, tr { break-inside: avoid; }
+    ol.rest { display: block !important; content-visibility: visible !important; }
+  }
 </style>
 </head>
 <body>
-<header class="endzone"><h1 id="title">The Boys</h1><p id="sub"></p></header>
-<nav aria-label="Sections"><div class="in" role="tablist" id="tabs"><span class="bar" id="bar"></span></div></nav>
-<main>
-  <section id="p-hall"></section>
-  <section id="p-seasons" hidden></section>
-  <section id="p-records" hidden></section>
-  <section id="p-managers" hidden></section>
-  <section id="p-players" hidden></section>
-  <section id="p-trades" hidden></section>
-  <section id="p-waivers" hidden></section>
-  <section id="p-rivals" hidden></section>
-  <section id="p-drafts" hidden></section>
-</main>
+<a class="skip" href="#content" id="skip">Skip to content</a>
+<header class="endzone"><!--MASTHEAD--><span class="goal"></span></header>
+<noscript><style>main, nav { display: none; }</style><p>This page needs JavaScript to show the league's history. Turn it on for this site and reload.</p></noscript>
+<nav aria-label="Sections"><div class="in" role="tablist" aria-label="Sections" id="tabs"><span class="bar" id="bar"></span></div><button class="more prev" type="button" tabindex="-1" aria-hidden="true"></button><button class="more next" type="button" tabindex="-1" aria-hidden="true"></button></nav>
+<main id="content" class="empty"><div class="col" id="panels"></div></main>
 <footer id="foot"></footer>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="cup" viewBox="0 0 16 16"><path fill="currentColor" d="M4 1h8v1h3v2.5A3.5 3.5 0 0 1 11.7 8 4 4 0 0 1 9 10v2h2.5v2h-7v-2H7v-2a4 4 0 0 1-2.7-2A3.5 3.5 0 0 1 1 4.5V2h3V1zm0 2.5H2.5v1A2 2 0 0 0 4 6.4V3.5zm8 0v2.9a2 2 0 0 0 1.5-1.9v-1H12z"/></symbol></svg>
+<div class="sr" role="status" id="say"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="cup" viewBox="0 0 16 16"><path fill="currentColor" d="M4 1h8v1h3v2.5A3.5 3.5 0 0 1 11.7 8 4 4 0 0 1 9 10v2h2.5v2h-7v-2H7v-2a4 4 0 0 1-2.7-2A3.5 3.5 0 0 1 1 4.5V2h3V1zm0 2.5H2.5v1A2 2 0 0 0 4 6.4V3.5zm8 0v2.9a2 2 0 0 0 1.5-1.9v-1H12z"/></symbol>
+  <symbol id="link" viewBox="0 0 18 18"><path fill="none" stroke="currentColor" stroke-width="2" d="M8 5l2-2a3.5 3.5 0 0 1 5 5l-2 2M10 13l-2 2a3.5 3.5 0 0 1-5-5l2-2M6.5 11.5l5-5"/></symbol>
+  <symbol id="check" viewBox="0 0 18 18"><path fill="none" stroke="currentColor" stroke-width="2.5" d="M3 10l4 4 8-10"/></symbol>
+</svg>
 <script>
 const D = /*DATA*/null;
-const $ = (s) => document.querySelector(s);
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const pts = (n) => n == null || isNaN(n) ? '–' : Number(n).toFixed(2);
+const signed = (n, text = String(n)) => (n > 0 ? '+' : '') + text;
+const signedPts = (n) => signed(n, pts(n));
 const rec = (w, l, t) => `${w}-${l}${t ? `-${t}` : ''}`;
 const pct = (n) => n.toFixed(3).replace(/^0/, '');
+const share = (n) => (n * 100).toFixed(1) + '%';
 const ord = (n) => n == null ? '–' : n + ([, 'st', 'nd', 'rd'][n % 100 >> 3 ^ 1 && n % 10] || 'th');
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const andList = (a) => a.length < 3 ? a.join(' and ') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
+const az = (a, b) => a.localeCompare(b);
+const slug = (s) => s.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-');
 const po = (p) => p ? '<span class="po">Playoffs</span>' : '';
 const when = (r) => `${r.year} · Week ${r.week}${po(r.playoff)}`;
-const cups = (n) => n ? `<span class="trophies" aria-label="${n} title${n > 1 ? 's' : ''}">${'<svg class="trophy"><use href="#cup"/></svg>'.repeat(n)}</span>` : '<span class="dim">–</span>';
-const table = (head, rows, cls = '') => `<div class="wrap"><table class="${cls}"><thead><tr>${head.map(([h, c]) => `<th class="${c || ''}" scope="col">${/\bsort\b/.test(cls) && h ? `<button type="button">${h}</button>` : h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+const icon = (id) => `<svg class="i" aria-hidden="true"><use href="#${id}"/></svg>`;
+const none = '<span class="dim">–</span>';
+const flag = (v) => `<span class="flag">${v}</span>`;
+const flagFirst = (i, v) => i === 0 ? flag(v) : v;
+const cups = (n) => n ? `<span class="trophies" role="img" aria-label="${plural(n, 'title')}">${'<svg class="trophy"><use href="#cup"/></svg>'.repeat(n)}</span>` : none;
+const options = (values, sel) => values.map((v) => `<option ${String(v) === String(sel) ? 'selected' : ''}>${esc(v)}</option>`).join('');
+const say = (text) => { $('#say').textContent = text; };
 
-// Tables with class "sort": a heading sorts by its column. A cell sorts by data-v when it has one, else by its text.
-// Numbers start highest first, names A to Z; a second press flips the order.
-document.addEventListener('click', (e) => {
-  const th = e.target.closest('table.sort thead button')?.parentElement; if (!th) return;
-  const i = th.cellIndex, body = th.closest('table').tBodies[0], rows = [...body.rows];
-  const raw = rows.map((tr) => tr.cells[i].dataset.v ?? tr.cells[i].textContent.trim()), nums = raw.map((v) => parseFloat(String(v).replace(/^\+/, '')));
-  const numeric = nums.filter((n) => !isNaN(n)).length * 2 > rows.length, dir = th.getAttribute('aria-sort') === (numeric ? 'descending' : 'ascending') ? -1 : 1;
-  const order = rows.map((tr, k) => k).toSorted((a, b) => dir * (numeric ? (isNaN(nums[b]) ? -Infinity : nums[b]) - (isNaN(nums[a]) ? -Infinity : nums[a]) : raw[a].localeCompare(raw[b])) || a - b);
-  for (const x of th.parentElement.cells) x.removeAttribute('aria-sort');
-  th.setAttribute('aria-sort', (dir === 1) === numeric ? 'descending' : 'ascending');
-  body.append(...order.map((k) => rows[k]));
-});
+// head: [label, cell class, 'asc' when a lower number is better]. sorted: [column, 'ascending' | 'descending'] makes the
+// headings sort, and names the order the rows already come in.
+const table = (head, rows, cls = '', sorted) => `<div class="scroll"><div class="wrap"><table class="${cls}${sorted ? ' sort' : ''}"><thead><tr>${head.map(([h, c, first], i) =>
+  `<th class="${c || ''}" scope="col"${first ? ` data-first="${first}"` : ''}${sorted?.[0] === i ? ` aria-sort="${sorted[1]}"` : ''}>${sorted && h ? `<button type="button">${h}</button>` : h || '<span class="sr">Manager</span>'}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div><button class="more next" type="button" tabindex="-1" aria-hidden="true"></button></div>`;
+const copyButton = (label, args = '') => `<button class="copy${label ? ' icon' : ''}" type="button"${args}${label ? ` aria-label="Copy link to ${label}"` : ''}><span class="todo">${icon('link')}${label ? '' : 'Copy link'}</span><span class="done">${icon('check')}Copied</span></button>`;
+
+// A numbered list. Phones show the first five with a button for the rest; find-in-page opens it by itself.
+const SHORT = 5;
+const list = (title, rows, note, cls = '', linked = true) => {
+  const item = ([v, d, s], i) => `<li><span class="n">${i + 1}</span><span class="d">${d}<small>${s}</small></span><span class="v">${v}</span></li>`;
+  const rest = rows.slice(SHORT);
+  return `<div class="rec ${cls}"${linked ? ` data-slug="${slug(title)}"` : ''}><div class="rh"><h3>${title}</h3>${linked ? copyButton(title) : ''}</div>${note ? `<p class="note">${note}</p>` : ''}<ol>${rows.slice(0, SHORT).map(item).join('')}</ol>${rest.length
+    ? `<ol class="rest" start="${SHORT + 1}">${rest.map((r, i) => item(r, i + SHORT)).join('')}</ol><button class="rest-toggle" type="button" aria-expanded="true">Show top ${SHORT}</button>` : ''}</div>`;
+};
+const callout = (big, title, sub) => `<div class="callout"><span class="big">${big}</span><div>${title}<small>${sub}</small></div></div>`;
 
 const done = D.seasons.filter((s) => s.complete);
 const live = D.seasons.find((s) => !s.complete);
-document.title = `${D.league} Hall of Fame`;
-$('#title').textContent = D.league;
-$('#sub').innerHTML = `<b>Hall of Fame</b> · Est. ${D.seasons[0].year} · ${D.seasons.length} season${D.seasons.length === 1 ? '' : 's'} · ${D.managers.length} managers`;
-$('#foot').textContent = `Updated ${D.built} · Data from ${D.platforms.join(' and ')}`;
+const years = D.seasons.map((s) => s.year).toReversed();
+const since = D.seasons[0].year;
+const through = D.through ? `through Week ${D.through.week} of ${D.through.year}` : `through the ${done.at(-1)?.year ?? since} season`;
+$('#foot').innerHTML = `<span>Data from ${D.platforms.join(' and ')} ${through}</span><span>Updated ${new Date(D.built).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>`;
 
-// Tabs
-const tabs = [['hall', 'Hall'], ['seasons', 'Seasons'], ['records', 'Record Book'], ['managers', 'Managers'], ...(D.players ? [['players', 'Players']] : []), ...(D.trades ? [['trades', 'Trades']] : []), ...(D.waivers ? [['waivers', 'Waivers']] : []), ['rivals', 'Rivalries'], ['drafts', 'Drafts']];
-$('#tabs').insertAdjacentHTML('beforeend', tabs.map(([id, n]) => `<button role="tab" id="t-${id}" aria-controls="p-${id}" data-t="${id}">${n}</button>`).join(''));
-// Motion: content is visible by default; these only ease it in. Reduced motion keeps the fades, drops the movement.
+// ---- Motion. Content is visible by default and these only ease it in, so nothing depends on an animation finishing.
+// Transform and opacity only. Reduced motion keeps the short fades and drops all movement.
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
-function enter(el, { y = 6, ms = 200, delay = 0, scale } = {}) {
+const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)', EASE_IN_OUT = 'cubic-bezier(0.77, 0, 0.175, 1)';
+function enter(el, { x = 0, y = 0, ms = 200, delay = 0, scale = 1, fade = true } = {}) {
   if (!el?.animate) return;
-  const from = calm.matches ? 'none' : `translateY(${y}px)${scale ? ` scale(${scale})` : ''}`;
-  el.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: calm.matches ? 150 : ms, delay, easing: EASE_OUT, fill: 'backwards' });
+  const from = { transform: calm.matches ? 'none' : `translate(${x}px, ${y}px) scale(${scale})` }, to = { transform: 'none' };
+  if (fade) { from.opacity = 0; to.opacity = 1; } else if (calm.matches) return;
+  el.animate([from, to], { duration: calm.matches ? 150 : ms, delay: calm.matches ? 0 : delay, easing: EASE_OUT, fill: 'backwards' });
+}
+// Paint a chalk line along its length.
+function paint(el, axis = 'X', { ms = 400, delay = 0, pseudoElement } = {}) {
+  if (el?.animate && !calm.matches) el.animate([{ transform: `scale${axis}(0)` }, { transform: 'none' }], { duration: ms, delay, easing: EASE_IN_OUT, fill: 'backwards', pseudoElement });
+}
+// Stencil numbers count up to their value. The box keeps its final width, so nothing beside it moves.
+function countUp(el) {
+  const text = el.textContent, m = text.match(/^([+-]?)(\d+)(\.\d+)?$/);
+  if (!m || calm.matches) return;
+  const target = +(m[2] + (m[3] ?? '')), places = (m[3] ?? '.').length - 1, t0 = performance.now();
+  const { width, height } = el.getBoundingClientRect();
+  el.style.cssText = `width: ${width}px; height: ${height}px; contain: strict`; // each step redraws this box and nothing else
+  const step = (now) => {
+    const t = Math.min(1, Math.max(0, now - t0) / 600);
+    el.textContent = t < 1 ? m[1] + (target * (1 - (1 - t) ** 3)).toFixed(places) : text;
+    if (t < 1) requestAnimationFrame(step); else el.style.cssText = '';
+  };
+  step(t0);
+}
+// Each block plays its entrance once, the first time it is on screen.
+const played = new WeakSet();
+function play(el) {
+  if (played.has(el)) return;
+  played.add(el); seen.unobserve(el);
+  paint(el, 'X', { pseudoElement: '::before' });
+  const big = $('.big', el); if (big) countUp(big);
+}
+const seen = new IntersectionObserver((entries) => { for (const e of entries) if (e.isIntersecting) play(e.target); });
+// What is already in view starts right away, before it is painted; the rest when it is scrolled to.
+function playIn(el) {
+  for (const b of $$('.callout, .rec', el)) {
+    if (played.has(b)) continue;
+    const r = b.getBoundingClientRect();
+    if (r.height && r.top < innerHeight && r.bottom > 0) play(b); else seen.observe(b);
+  }
+}
+// Rows glide from where they were to where they now belong. A second press mid-glide starts from where they are.
+function reorder(rows, change) {
+  const top = (r) => r.getBoundingClientRect().top;
+  const before = rows.map(top);
+  for (const r of rows) for (const a of r.getAnimations?.() ?? []) a.cancel();
+  change();
+  if (calm.matches) return;
+  const after = rows.map(top);
+  rows.forEach((r, i) => {
+    const d = before[i] - after[i];
+    if (Math.abs(d) > 1) r.animate?.([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 320, easing: EASE_IN_OUT });
+  });
 }
 
-function show(id, animate = true) {
-  for (const [t] of tabs) { $(`#p-${t}`).hidden = t !== id; $(`#t-${t}`).setAttribute('aria-selected', t === id); }
-  const b = placeBar(id), rail = $('#tabs');
-  // On a phone the rail scrolls sideways: bring the chosen tab to the middle.
-  rail.scrollTo({ left: b.offsetLeft - (rail.clientWidth - b.offsetWidth) / 2, behavior: animate && !calm.matches ? 'smooth' : 'auto' });
-  history.replaceState(null, '', '#' + id);
-  if (animate) enter($(`#p-${id}`));
-}
-function placeBar(id) { const b = $(`#t-${id}`); $('#bar').style.transform = `translateX(${b.offsetLeft}px) scaleX(${b.offsetWidth / 100})`; return b; }
-// Keep the tab rail pinned where it is instead of jumping back up past the header.
-$('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (b && b.getAttribute('aria-selected') !== 'true') { show(b.dataset.t); scrollTo(0, Math.min(scrollY, $('header').offsetHeight)); } };
-// Phones fire resize as the address bar hides; only the bar needs to follow.
-addEventListener('resize', () => placeBar(location.hash.slice(1) || 'hall'));
+// ---- Tables with class "sort": a heading sorts by its column. A cell sorts by data-v when it has one, else by its text.
+// Numbers start highest first (lowest first where lower is better), names A to Z; a second press flips the order.
+document.addEventListener('click', (e) => {
+  const button = e.target.closest('table.sort thead button'); if (!button) return;
+  const th = button.parentElement, i = th.cellIndex, body = th.closest('table').tBodies[0], rows = [...body.rows];
+  const raw = rows.map((tr) => (tr.cells[i].dataset.v ?? tr.cells[i].textContent).trim()), nums = raw.map((v) => parseFloat(v.replace(/^\+/, '')));
+  const numeric = nums.filter((n) => !isNaN(n)).length * 2 > rows.length;
+  const first = th.dataset.first === 'asc' || !numeric ? 'ascending' : 'descending', now = th.getAttribute('aria-sort');
+  const order = !now ? first : now === 'ascending' ? 'descending' : 'ascending', dir = order === 'ascending' ? 1 : -1;
+  const blank = (k) => numeric ? isNaN(nums[k]) : !raw[k]; // empty cells stay at the bottom either way
+  const sorted = rows.map((tr, k) => k).toSorted((a, b) => blank(a) - blank(b) || (blank(a) ? 0 : dir * (numeric ? nums[a] - nums[b] : az(raw[a], raw[b]))) || a - b);
+  for (const x of th.parentElement.cells) x.removeAttribute('aria-sort');
+  th.setAttribute('aria-sort', order);
+  const focus = document.activeElement;
+  reorder(rows, () => body.append(...sorted.map((k) => rows[k])));
+  focus?.focus({ preventScroll: true });
+  say(`Sorted by ${button.textContent.replace('#', '')}, ${numeric ? (dir < 0 ? 'highest first' : 'lowest first') : (dir > 0 ? 'A to Z' : 'Z to A')}`);
+});
 
-// Hall
+// ---- Strips that scroll sideways: chevrons where there is more, and the keyboard can reach the ones that do scroll.
+const strips = new Map();
+const sizes = new ResizeObserver((entries) => { for (const e of entries) strips.get(e.target)?.(); });
+function strip(el, label) {
+  if (strips.has(el)) return;
+  const update = () => {
+    if (!el.clientWidth) return;
+    const max = el.scrollWidth - el.clientWidth, host = el.parentElement;
+    host.classList.toggle('has-prev', el.scrollLeft > 2);
+    host.classList.toggle('has-next', el.scrollLeft < max - 2);
+    if (label) {
+      if (max > 2) { el.tabIndex = 0; el.setAttribute('role', 'region'); el.setAttribute('aria-label', label); }
+      else for (const a of ['tabindex', 'role', 'aria-label']) el.removeAttribute(a);
+    }
+  };
+  strips.set(el, update);
+  el.addEventListener('scroll', update, { passive: true });
+  sizes.observe(el);
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.more'); if (!b) return;
+  const el = $('.wrap, .in', b.parentElement);
+  el.scrollBy({ left: (b.classList.contains('prev') ? -.7 : .7) * el.clientWidth, behavior: calm.matches ? 'auto' : 'smooth' });
+});
+// Run after drawing a region: names its tables after their headings, folds long lists on phones and queues the entrances.
+const phone = matchMedia('(max-width: 699px)');
+function settle(el) {
+  let heading = '';
+  for (const x of $$('h2, h3, table', el)) {
+    if (x.tagName !== 'TABLE') { heading = x.textContent; continue; }
+    if (heading) x.setAttribute('aria-label', heading);
+    strip(x.closest('.wrap'), `${heading || 'Table'}, scrolls sideways`);
+  }
+  fold(el);
+}
+function setOpen(rest, open) {
+  if (open) rest.removeAttribute('hidden'); else rest.setAttribute('hidden', 'until-found');
+  const b = rest.nextElementSibling, n = rest.start - 1 + rest.children.length;
+  b.setAttribute('aria-expanded', open);
+  b.textContent = open ? `Show top ${SHORT}` : `Show all ${n}`;
+}
+const fold = (el) => { for (const rest of $$('ol.rest', el)) setOpen(rest, !phone.matches || !!rest.closest('.at')); };
+phone.addEventListener('change', () => fold(document));
+document.addEventListener('beforematch', (e) => { if (e.target.matches('ol.rest')) setOpen(e.target, true); });
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.rest-toggle'); if (!b) return;
+  const rest = b.previousElementSibling, open = rest.hasAttribute('hidden');
+  setOpen(rest, open);
+  if (open) [...rest.children].forEach((li, i) => enter(li, { y: -6, delay: i * 25 }));
+  else if (b.getBoundingClientRect().top < 60) b.closest('.rec').scrollIntoView();
+});
+
+// ---- Tabs and their links. A link is #tab, then what is chosen on it: #seasons/2024, #trades/2024, #rivals/Ann/Bob,
+// #drafts/2025/Ann, or a list by its title: #records/closest-games. A bad value falls back to the tab's default.
+const tabs = [['hall', 'Hall'], ['seasons', 'Seasons'], ['records', 'Record Book'], ['managers', 'Managers'], ...(D.players ? [['players', 'Players']] : []), ...(D.trades ? [['trades', 'Trades']] : []), ...(D.waivers ? [['waivers', 'Waivers']] : []), ['rivals', 'Rivalries'], ['drafts', 'Drafts']];
+const place = Object.fromEntries(tabs.map(([id], i) => [id, i]));
+// Tabs with choices: set(args) shows them and returns the ones it could use, full() is what is on screen,
+// title(args) names it for the browser tab, react() moves whatever just changed.
+const views = {};
+const draw = {}; // tab → draws it; each runs once, the first time its tab opens
+const chosen = {}; // tab → what was last picked there, so coming back to a tab finds it as it was
+let at = { tab: null, args: [], list: null };
+const encode = (s) => encodeURIComponent(s).replace(/[!'()*.]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`); // chat apps drop a link's last bracket or dot
+const toHash = (tab, args = []) => `#${[tab, ...args].map(encode).join('/')}`;
+function parse(hash) {
+  const [tab, ...args] = hash.replace(/^#/, '').split('/').map((x) => { try { return decodeURIComponent(x); } catch { return ''; } });
+  return Object.hasOwn(place, tab.toLowerCase()) ? { tab: tab.toLowerCase(), args: args.filter(Boolean) } : { tab: 'hall', args: [] };
+}
+const sameName = (all, n) => all.find((x) => String(x) === n) ?? all.find((x) => String(x).toLowerCase() === String(n ?? '').trim().toLowerCase());
+const topOfTab = () => Math.min(scrollY, $('header').offsetHeight);
+
+// Shows a tab with its choices. Returns the hash for exactly what is showing.
+function show(tab, args = [], { animate = true, order = true } = {}) {
+  const panel = $(`#p-${tab}`), from = at.tab, before = JSON.stringify(views[tab]?.full()), isNew = !!draw[tab];
+  if (isNew) { draw[tab](); delete draw[tab]; }
+  const listed = args[0] && $$('.rec[data-slug]', panel).find((r) => r.dataset.slug === args[0].toLowerCase());
+  const kept = views[tab]?.set(listed ? chosen[tab] ?? [] : args) ?? [], used = listed ? [] : kept;
+  chosen[tab] = kept;
+  if (isNew) settle(panel);
+  for (const r of $$('.rec.at')) r.classList.remove('at');
+  if (listed) { listed.classList.add('at'); const rest = $('ol.rest', listed); if (rest) setOpen(rest, true); }
+  if (tab === 'records') $('#rj').value = listed ? listed.dataset.slug : '';
+  at = { tab, args: used, list: listed || null };
+  if (from !== tab) {
+    for (const [t] of tabs) {
+      const b = $(`#t-${t}`), on = t === tab;
+      $(`#p-${t}`).hidden = !on; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1;
+    }
+    placeBar();
+    centerTab(animate && !calm.matches ? 'smooth' : 'auto');
+    if (animate && from) enter(panel, { x: place[tab] > place[from] ? 28 : -28, ms: 240 }); // from the side its tab is on
+  } else if (animate && before !== JSON.stringify(views[tab]?.full())) views[tab].react?.();
+  const what = listed ? $('h3', listed).textContent : used.length ? views[tab].title(used) : tab === 'hall' ? '' : tabs[place[tab]][1];
+  document.title = `${what ? `${what} · ` : ''}${D.league} Hall of Fame`;
+  return toHash(tab, listed ? [listed.dataset.slug] : used);
+}
+function placeBar() {
+  const b = $(`#t-${at.tab}`), words = b.firstElementChild;
+  $('#bar').style.transform = `translateX(${words.offsetLeft}px) scaleX(${words.offsetWidth / 100})`;
+}
+// On a phone the rail scrolls sideways: bring the chosen tab to the middle.
+function centerTab(behavior = 'auto') {
+  const b = $(`#t-${at.tab}`), rail = $('#tabs');
+  rail.scrollTo({ left: b.offsetLeft - (rail.clientWidth - b.offsetWidth) / 2, behavior });
+}
+new ResizeObserver(() => { if (at.tab) placeBar(); }).observe($('#tabs'));
+
+// Every choice is a step for Back. Each step remembers how far down the page it was.
+history.scrollRestoration = 'manual';
+let saving, lastStep = {};
+const setState = (y, hash) => { try { history.replaceState({ y }, '', hash); } catch { /* Safari limits how often */ } };
+const saveY = () => { clearTimeout(saving); setState(Math.round(scrollY)); };
+addEventListener('scroll', () => { clearTimeout(saving); if (at.tab) saving = setTimeout(saveY, 200); }, { passive: true });
+function go(tab, args = chosen[tab] ?? [], { from, animate = true } = {}) {
+  saveY();
+  const switched = tab !== at.tab, hash = show(tab, args, { animate });
+  if (at.list) at.list.scrollIntoView({ behavior: animate && !switched && !calm.matches ? 'smooth' : 'auto' });
+  // Keep the tab rail pinned where it is instead of jumping back up past the header.
+  else if (switched) scrollTo(0, topOfTab());
+  playIn($(`#p-${tab}`));
+  if (hash === location.hash) return;
+  // Arrowing through a menu is one step, not one for each value passed on the way.
+  const quick = from && from === lastStep.from && performance.now() - lastStep.t < 1000;
+  lastStep = { from, t: performance.now() };
+  try { history[quick ? 'replaceState' : 'pushState']({ y: Math.round(scrollY) }, '', hash); } catch { location.hash = hash; }
+}
+// Where a link lands: the spot it was left at, else the list or section it names, else the top of the tab.
+function land(y, top = topOfTab()) {
+  const target = at.list ?? (at.args.length && views[at.tab].anchor ? $(views[at.tab].anchor) : null);
+  if (y == null && target) target.scrollIntoView(); else scrollTo(0, y ?? top);
+}
+function onHistory() {
+  clearTimeout(saving);
+  const { tab, args } = parse(location.hash), hash = show(tab, args);
+  lastStep = {};
+  land(history.state?.y);
+  playIn($(`#p-${tab}`));
+  if (hash !== location.hash) setState(Math.round(scrollY), hash);
+}
+
+$('#tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.t !== at.tab) go(b.dataset.t); else if (scrollY > topOfTab()) scrollTo({ top: topOfTab(), behavior: calm.matches ? 'auto' : 'smooth' });
+});
+$('#tabs').addEventListener('keydown', (e) => {
+  const n = tabs.length, i = place[at.tab], to = { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key];
+  if (to == null || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault();
+  go(tabs[to][0], undefined, { from: 'keys', animate: false });
+  $(`#t-${tabs[to][0]}`).focus({ preventScroll: true });
+});
+$('#skip').addEventListener('click', (e) => { e.preventDefault(); if (!at.tab) return; const p = $(`#p-${at.tab}`); p.focus({ preventScroll: true }); scrollTo(0, $('header').offsetHeight); });
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[data-go]'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  const { tab, args } = parse(a.hash); go(tab, args);
+});
+
+// ---- Copy link
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* not allowed, or not https */ }
+  const box = Object.assign(document.createElement('textarea'), { value: text });
+  box.setAttribute('readonly', ''); box.className = 'sr';
+  const focus = document.activeElement;
+  document.body.append(box); box.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch { /* shown instead */ }
+  box.remove(); focus?.focus({ preventScroll: true });
+  return ok;
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('.copy'); if (!b) return;
+  const r = b.closest('.rec'), url = location.href.replace(/#.*$/, '') + toHash(at.tab, r ? [r.dataset.slug] : views[at.tab].full());
+  if (await copy(url)) {
+    b.classList.add('ok'); say('Link copied');
+    enter($('.done', b), { scale: .94, ms: 160 });
+    clearTimeout(b.timer); b.timer = setTimeout(() => b.classList.remove('ok'), 1800);
+    return;
+  }
+  // No clipboard at all: show the link, selected, to copy by hand.
+  let box = b.parentElement.nextElementSibling;
+  if (!box?.matches('.linkbox')) { box = Object.assign(document.createElement('input'), { className: 'linkbox', readOnly: true }); box.setAttribute('aria-label', 'Link to copy'); b.parentElement.after(box); }
+  box.value = url; box.focus(); box.select(); say('Copy the link from the box');
+});
+
+// ---- Hall
+draw.hall = () => {
 const leader = D.managers.reduce((a, b) => (b.winPct > a.winPct ? b : a));
+const markers = [...(live ? [live] : []), ...done.toReversed()];
 $('#p-hall').innerHTML = `<h2>Champions</h2>
-<div class="markers">${[...(live ? [live] : []), ...done.toReversed()].map((s) => {
-  if (!s.complete) return `<div class="marker live"><div class="yr">${s.year}</div><div class="who">Live</div><div class="tm">Season in progress</div></div>`;
+<div class="markers">${markers.map((s, i) => {
   const t = s.teams.find((x) => x.rank === 1);
-  return `<div class="marker"><div class="yr">${s.year}</div><div class="who">${esc(t?.manager)}</div><div class="tm">${esc(t?.name)}</div></div>`;
+  return `<a class="marker${s.complete ? '' : ' live'}" data-go href="${toHash('seasons', [s.year])}"><i class="yl"></i>${i === markers.length - 1 ? '<i class="yl end"></i>' : ''}<i class="hash"></i><span class="yr">${s.year}</span><span class="who">${s.complete ? esc(t?.manager) : 'Live'}</span><span class="tm">${s.complete ? esc(t?.name) : 'Season in progress'}</span></a>`;
 }).join('')}</div>
 <h2>All-time standings</h2>
-${table([['Manager'], ['Titles', 'r'], ['Record', 'r'], ['Win %', 'r'], ['Points for', 'r'], ['Finals', 'r'], ['Avg finish', 'r'], ['Seasons', 'r']],
-  D.managers.map((m) => `<tr><td class="name">${esc(m.manager)}</td><td class="r" data-v="${m.titles.length}">${cups(m.titles.length)}</td><td class="r" data-v="${m.wins}">${rec(m.wins, m.losses, m.ties)}</td><td class="r">${m === leader ? `<span class="flag">${pct(m.winPct)}</span>` : pct(m.winPct)}</td><td class="r">${pts(m.pf)}</td><td class="r">${m.finals}</td><td class="r">${m.avgFinish == null ? '–' : m.avgFinish.toFixed(2)}</td><td class="r">${m.seasons}</td></tr>`), 'sort')}
-<p class="note" style="margin-top:12px">Record, win % and points are regular season. Finals counts title-game trips. Tap a column heading to sort by it.</p>`;
+${table([['Manager'], ['Titles', 'r'], ['Record', 'r'], ['Win %', 'r'], ['Points for', 'r'], ['Finals', 'r'], ['Avg finish', 'r', 'asc'], ['Seasons', 'r']],
+  D.managers.map((m) => `<tr><td class="name">${esc(m.manager)}</td><td class="r" data-v="${m.titles.length}">${cups(m.titles.length)}</td><td class="r" data-v="${m.wins}">${rec(m.wins, m.losses, m.ties)}</td><td class="r">${m === leader ? flag(pct(m.winPct)) : pct(m.winPct)}</td><td class="r">${pts(m.pf)}</td><td class="r">${m.finals}</td><td class="r">${m.avgFinish == null ? '–' : m.avgFinish.toFixed(2)}</td><td class="r">${m.seasons}</td></tr>`), '', [1, 'descending'])}
+<p class="note">Record, win % and points are regular season. Finals counts title-game trips. Press a column heading to sort.</p>`;
+};
 
-// Seasons
+// ---- Seasons
+draw.seasons = () => {
+// The bracket comes from the build, and only for seasons where every step of it checks out.
+const roundName = (left, n) => ['Final', 'Semifinals', 'Quarterfinals'][left] ?? `Round ${n + 1}`;
+function bracket(b) {
+  if (!b) return '';
+  const name = (x, champ) => `<span title="${esc(x.manager)}">${champ ? flag(esc(x.manager)) : esc(x.manager)}</span>`;
+  const tie = (m, last) => `<li class="tie">${m.bye ? `<div class="s won"><span title="${esc(m.bye)}">${esc(m.bye)}</span></div><div class="s">Bye</div>`
+    : m.sides.map((x) => `<div class="s${x.won ? ' won' : ''}">${last && x.won ? flag(esc(x.manager)) : name(x)}<span>${pts(x.points)}</span></div>`).join('')}</li>`;
+  const third = b.third?.sides;
+  return `<h2>Playoffs</h2><div class="bracket">${b.rounds.map((r, i) => `<div class="round"><h3>${roundName(b.rounds.length - 1 - i, i)}<small><span class="sep"> · </span>Week ${r[0].week}</small></h3><ol>${r.map((m) => tie(m, i === b.rounds.length - 1)).join('')}</ol></div>`).join('')}</div>
+  ${third ? `<p class="note">Third place: ${esc(third[0].manager)} ${pts(third[0].points)}, ${esc(third[1].manager)} ${pts(third[1].points)}.</p>` : ''}`;
+}
 function season(year) {
-  const s = D.seasons.find((x) => x.year == year); const a = D.awards.find((x) => x.year == year);
+  const s = D.seasons.find((x) => x.year == year), a = D.awards.find((x) => x.year == year);
   const row = (k, v, top) => `<div class="award${top ? ' top' : ''}"><dt>${k}</dt><dd>${v}</dd></div>`;
+  const week = D.through?.year === s.year ? D.through.week : null;
   $('#season').innerHTML = (a ? `<dl class="awards">
-    ${row('Champion', esc(a.champion?.manager) + ` <small>${esc(a.champion?.name)}</small>`, true)}
+    ${row('Champion', `${esc(a.champion?.manager)} <small>${esc(a.champion?.name)}</small>`, true)}
     ${row('Most points', `${esc(a.mostPoints.manager)} <small>${pts(a.mostPoints.pf)}</small>`)}
     ${row('Bum of the year', `${esc(a.bum.manager)} <small>${pts(a.bum.pf)} scored</small>`)}
     ${row('Top week', `${esc(a.highScore.manager)} <small>${pts(a.highScore.points)} in Week ${a.highScore.week}</small>`)}
     ${row('Unluckiest', `${esc(a.unluckiest.manager)} <small>${pts(a.unluckiest.pa)} against</small>`)}
     ${row('Luckiest', `${esc(a.luckiest.manager)} <small>${pts(a.luckiest.pa)} against</small>`)}
-  </dl>` : '<p class="note">Season in progress. Standings are as of the last finished week.</p>') +
+  </dl>` : `<p class="note" style="margin-top:0">Season in progress${week ? `, with results through Week ${week}` : ''}. Awards and the playoff bracket come when it ends.</p>`) +
+  bracket(s.bracket) +
   `<h2>${s.complete ? 'Final standings' : 'Standings'}</h2>` +
-  table([[s.complete ? 'Finish' : 'Rank'], ['Team'], ['Manager'], ['Record', 'r'], ['PF', 'r'], ['PA', 'r']],
-    s.teams.map((t) => `<tr><td data-v="${-t.rank}">${s.complete ? (t.rank === 1 ? `<span class="flag">${ord(t.rank)}</span>` : ord(t.rank)) : t.rank}</td><td>${esc(t.name)}</td><td class="name">${esc(t.manager)}</td><td class="r" data-v="${t.wins + t.ties / 2}">${rec(t.wins, t.losses, t.ties)}</td><td class="r">${pts(t.pf)}</td><td class="r">${pts(t.pa)}</td></tr>`), 'sort');
+  table([[`<span aria-hidden="true">#</span><span class="sr">${s.complete ? 'Finish' : 'Rank'}</span>`, '', 'asc'], ['Manager'], ['Team', 'team'], ['W-L', 'r'], ['PF', 'r'], ['PA', 'r', 'asc']],
+    s.teams.map((t) => `<tr><td data-v="${t.rank}">${s.complete ? flagFirst(t.rank - 1, ord(t.rank)) : t.rank}</td><td class="name" data-v="${esc(t.manager)}">${esc(t.manager)}<span class="sub">${esc(t.name)}</span></td><td class="team">${esc(t.name)}</td><td class="r" data-v="${t.wins + t.ties / 2}">${rec(t.wins, t.losses, t.ties)}</td><td class="r">${pts(t.pf)}</td><td class="r">${pts(t.pa)}</td></tr>`), 'standings', [0, 'ascending']);
+  settle($('#season'));
 }
-$('#p-seasons').innerHTML = `<div class="picker"><h2>Season</h2><select id="yr" aria-label="Season">${D.seasons.toReversed().map((s) => `<option>${s.year}</option>`).join('')}</select></div><div id="season"></div>`;
-$('#yr').onchange = (e) => { season(e.target.value); enter($('#season'), { y: 0, ms: 150 }); }; season($('#yr').value);
+$('#p-seasons').innerHTML = `<div class="picker"><h2>Season</h2><select id="yr" aria-label="Season">${options(years)}</select>${copyButton()}</div><div id="season"></div>`;
+$('#yr').onchange = (e) => go('seasons', [e.target.value], { from: 'yr' });
+let seasonShown;
+views.seasons = {
+  set([y]) {
+    const year = sameName(years, y) ?? years[0];
+    if (year !== seasonShown) { $('#yr').value = year; season(year); seasonShown = year; }
+    return y != null && sameName(years, y) ? [year] : [];
+  },
+  full: () => [$('#yr').value], title: ([y]) => `${y} season`,
+  react() { enter($('#season'), { ms: 150 }); $$('.round').forEach((r, i) => enter(r, { x: -10, ms: 260, delay: i * 60 })); },
+};
+};
 
-// Record book
+// ---- Record book
+draw.records = () => {
 const R = D.records;
-const list = (title, rows, note) => `<div class="rec"><h3>${title}</h3>${note ? `<p class="note">${note}</p>` : ''}<ol>${rows.map(([v, d, s], i) => `<li><span class="n">${i + 1}</span><span class="v">${v}</span><span class="d">${d}<small>${s}</small></span></li>`).join('')}</ol></div>`;
-$('#p-records').innerHTML = `<h2>Record book</h2><p class="note">Every week since ${D.seasons[0].year}, playoffs included. This week's games count once they're final.</p><div class="board">
+const streak = (r) => [r.length, esc(r.manager), `${r.from} to ${r.active ? 'now' : r.to}`];
+$('#p-records').innerHTML = `<div class="picker"><h2>Record book</h2><select id="rj" aria-label="Jump to a record"></select></div><p class="note">Every week since ${since}, playoffs included. This week's games count once they're final.</p><div class="board">
   ${list('Highest scores', R.highScores.map((r) => [pts(r.points), esc(r.manager), when(r)]))}
   ${list('Lowest scores', R.lowScores.map((r) => [pts(r.points), esc(r.manager), when(r)]))}
-  ${list('Highest-scoring games', R.shootouts.map((r) => [pts(r.total), `${esc(r.winner)} ${pts(r.wPts)}, ${esc(r.loser)} ${pts(r.lPts)}`, when(r)]), 'Both teams’ points added together.')}
   ${list('Biggest blowouts', R.blowouts.map((r) => ['+' + pts(r.margin), `${esc(r.winner)} over ${esc(r.loser)}`, when(r)]))}
-  ${list('Closest games', R.closest.map((r) => [pts(r.margin), `${esc(r.winner)} over ${esc(r.loser)}`, when(r)]))}
+  ${list('Closest games', R.closest.map((r) => ['+' + pts(r.margin), `${esc(r.winner)} over ${esc(r.loser)}`, when(r)]))}
+  ${list('Highest-scoring games', R.shootouts.map((r) => [pts(r.total), `${esc(r.winner)} ${pts(r.wPts)}, ${esc(r.loser)} ${pts(r.lPts)}`, when(r)]), 'Both teams’ points added together.')}
+  ${list('Most points in a season', R.mostPoints.map((r) => [pts(r.pf), esc(r.manager), String(r.year)]), 'Regular season.')}
+  ${list('Longest win streaks', R.winStreaks.map(streak), 'Regular season, carried across seasons.')}
+  ${list('Longest losing streaks', R.loseStreaks.map(streak), 'Regular season, carried across seasons.')}
   ${list('Best regular seasons', R.bestRecords.map((r) => [rec(r.wins, r.losses, r.ties), esc(r.manager), `${r.year} · finished ${ord(r.rank)}`]))}
-  ${list('Most points in a season', R.mostPoints.map((r) => [pts(r.pf), esc(r.manager), String(r.year)]))}
-  ${list('Longest win streaks', R.winStreaks.map((r) => [r.length, esc(r.manager), `${r.from} to ${r.active ? 'now' : r.to}`]), 'Regular season, carried across seasons.')}
-  ${list('Longest losing streaks', R.loseStreaks.map((r) => [r.length, esc(r.manager), `${r.from} to ${r.active ? 'now' : r.to}`]))}
 </div>`;
+$('#rj').innerHTML = `<option value="">Jump to</option>${$$('#p-records .rec').map((r) => `<option value="${r.dataset.slug}">${$('h3', r).textContent}</option>`).join('')}`;
+$('#rj').onchange = (e) => { if (e.target.value) go('records', [e.target.value], { from: 'rj' }); };
+};
 
-// Managers: schedule luck, and how well each one set his lineup (only when weekly lineups were collected)
-const L = D.luck, A = D.accuracy;
-const signed2 = (n) => (n > 0 ? '+' : '') + pts(n);
-const share = (n) => (n * 100).toFixed(1) + '%';
-const flagFirst = (i, v) => (i === 0 ? `<span class="flag">${v}</span>` : v);
-{
+// ---- Managers: schedule luck, and how close each lineup came to the best one (only when weekly lineups were collected)
+draw.managers = () => {
+  const L = D.luck, A = D.accuracy;
   const lucky = L.luckiest[0];
-  const luck = `<h2>Luck index</h2>${lucky ? `<div class="callout"><span class="big">${signed2(lucky.luck)}</span><div><b>${esc(lucky.manager)}, ${lucky.year}</b><small>Luckiest season: ${lucky.wins} wins with scores worth ${pts(lucky.expected)}</small></div></div>` : ''}
-  <p class="note" style="margin-top:14px">Each week a score is set against every other team's, not just the one on the schedule. Beating 8 of 11 is worth 8/11 of a win. Luck is real wins minus those expected wins, regular season only: above zero means the schedule helped.</p>
-  ${table([['Manager'], ['Luck', 'r'], ['Wins', 'r'], ['Expected', 'r'], ['Vs everyone', 'r'], ['Win % vs everyone', 'r']], L.managers.map((m, i) => `<tr><td class="name">${esc(m.manager)}</td><td class="r">${flagFirst(i, signed2(m.luck))}</td><td class="r">${m.wins}</td><td class="r">${pts(m.expected)}</td><td class="r" data-v="${m.allWins}">${rec(m.allWins, m.allGames - m.allWins)}</td><td class="r">${pct(m.allPct)}</td></tr>`), 'sort')}
+  // An example with this league's own numbers: two thirds of the other teams in a week of the newest season.
+  const others = Math.max(1, D.seasons.at(-1).teams.length - 1), beat = Math.ceil(others * 2 / 3);
+  const ofLuck = (r) => [signedPts(r.luck), esc(r.manager), `${r.year} · ${plural(r.wins, 'win')}, ${pts(r.expected)} expected`];
+  const luck = `<h2>Luck index</h2>${lucky ? callout(signedPts(lucky.luck), `<b>${esc(lucky.manager)}, ${lucky.year}</b>`, `Luckiest season: ${plural(lucky.wins, 'win')} with scores worth ${pts(lucky.expected)}`) : ''}
+  <p class="note">Each week a score is set against every other team's, not just the one on the schedule. Beating ${beat} of the ${others} other teams is worth ${beat}/${others} of a win. Luck is real wins minus those expected wins, regular season only: above zero means the schedule helped.</p>
+  ${table([['Manager'], ['Luck', 'r'], ['Wins', 'r'], ['Expected', 'r'], ['Vs everyone', 'r'], ['Win % vs everyone', 'r']], L.managers.map((m, i) => `<tr><td class="name">${esc(m.manager)}</td><td class="r">${flagFirst(i, signedPts(m.luck))}</td><td class="r">${m.wins}</td><td class="r">${pts(m.expected)}</td><td class="r" data-v="${m.allWins}">${rec(m.allWins, m.allGames - m.allWins)}</td><td class="r">${pct(m.allPct)}</td></tr>`), '', [1, 'descending'])}
   <div class="board">
-    ${list('Luckiest seasons', L.luckiest.map((r) => [signed2(r.luck), esc(r.manager), `${r.year} · ${r.wins} wins, ${pts(r.expected)} expected`]))}
-    ${list('Unluckiest seasons', L.unluckiest.map((r) => [signed2(r.luck), esc(r.manager), `${r.year} · ${r.wins} wins, ${pts(r.expected)} expected`]))}
+    ${list('Luckiest seasons', L.luckiest.map(ofLuck))}
+    ${list('Unluckiest seasons', L.unluckiest.map(ofLuck))}
   </div>`;
   const sat = (r) => `${r.year} · Week ${r.week}${r.sat ? ` · sat ${esc(r.sat.name)} (${pts(r.sat.points)})` : ''}`;
   const eff = !A ? '' : `<h2>Manager efficiency</h2>
-  <p class="note">How good each manager's start/sit calls were: the points his starters scored as a share of the best lineup he could have set from his roster that week. Injured reserve doesn't count, and every week counts, playoffs included.</p>
-  ${table([['Manager'], ['Efficiency', 'r'], ['Left on bench / wk', 'r'], ['Perfect lineups', 'r'], ['Losses the bench wins', 'r'], ['Weeks', 'r']], A.managers.map((m, i) => `<tr><td class="name">${esc(m.manager)}</td><td class="r">${flagFirst(i, share(m.pct))}</td><td class="r">${pts(m.leftPerWeek)}</td><td class="r">${m.perfect}</td><td class="r">${m.benchLosses}</td><td class="r">${m.weeks}</td></tr>`), 'sort')}
+  <p class="note">How good each manager's start/sit calls were: the points their starters scored as a share of the best lineup their roster allowed that week. Injured reserve doesn't count, and every week counts, playoffs included.</p>
+  ${table([['Manager'], ['Efficiency', 'r'], ['Left on bench / wk', 'r', 'asc'], ['Perfect lineups', 'r'], ['Losses the bench wins', 'r', 'asc'], ['Weeks', 'r']], A.managers.map((m, i) => `<tr><td class="name">${esc(m.manager)}</td><td class="r">${flagFirst(i, share(m.pct))}</td><td class="r">${pts(m.leftPerWeek)}</td><td class="r">${m.perfect}</td><td class="r">${m.benchLosses}</td><td class="r">${m.weeks}</td></tr>`), '', [1, 'descending'])}
   <div class="board">
     ${list('Worst start/sit weeks', A.worst.map((r) => [pts(r.left), esc(r.manager), `${sat(r)} · scored ${pts(r.actual)} of ${pts(r.best)}`]), 'Points left on the bench that the best lineup would have scored.')}
     ${list('Losses the bench would have won', A.benchLosses.map((r) => [pts(r.left), esc(r.manager), sat(r)]), 'Lost the game, but the best lineup beats what the other team scored.')}
   </div>`;
   $('#p-managers').innerHTML = luck + eff;
-}
+};
 
-// Players (only when weekly lineups were collected)
+// ---- Players (only when weekly lineups were collected)
 const P = D.players;
-if (P) {
-  const climb = (r) => `claimed ${r.pos}${r.posSlot}, ${r.posRank ? `finished ${r.pos}${r.posRank}` : 'never played'} · ${pts(r.points)} pts`;
-  const signed = (n) => (n > 0 ? '+' : '') + n;
+const range = (r) => `claimed ${esc(r.pos)}${r.posSlot}, ${r.posRank ? `finished ${esc(r.pos)}${r.posRank}` : 'never played'}`;
+const byManager = (r, word = 'by') => `${esc(r.player ?? r.name)} <span class="dim">${word} ${esc(r.manager)}</span>`;
+draw.players = () => {
   const steal = P.drafts.steals[0];
-  $('#p-players').innerHTML = `${steal ? `<h2>Biggest steal ever</h2><div class="callout"><span class="big">${signed(steal.surplus)}</span><div><b>${esc(steal.player)}</b> <span class="dim">by ${esc(steal.manager)}, ${steal.year}</span><small>${climb(steal)}</small></div></div>` : ''}<h2>Players</h2><p class="note">From every team's weekly lineup since ${D.seasons[0].year}. Points count for the team that had the player that week. In a few weeks Yahoo hides several players' points, so those games are left out.</p><div class="board">
-    ${list('Best player games', P.bestGames.map((r) => [pts(r.points), `${esc(r.name)} <span class="dim">for ${esc(r.manager)}</span>`, when(r)]), 'Starters only.')}
+  const ofPick = (r) => [signed(r.surplus), byManager(r), `${r.year} · ${range(r)} · ${pts(r.points)} pts`];
+  $('#p-players').innerHTML = `${steal ? `<h2>Biggest steal ever</h2>${callout(signed(steal.surplus), `<b>${esc(steal.player)}</b> <span class="dim">by ${esc(steal.manager)}, ${steal.year}</span>`, `Spots climbed at the position: ${range(steal)}, ${pts(steal.points)} points`)}` : ''}<h2>Players</h2><p class="note">From every team's weekly lineup since ${since}. Points count for the team that had the player that week. In a few weeks Yahoo hides several players' points, so those games are left out.</p><div class="board">
+    ${list('Best player games', P.bestGames.map((r) => [pts(r.points), byManager(r, 'for'), when(r)]), 'Starters only.')}
     ${list('Most points left on the bench', P.benchWeeks.map((r) => [pts(r.points), esc(r.manager), `${r.year} · Week ${r.week} · ${esc(r.best.name)} had ${pts(r.best.points)}`]), 'One team, one week.')}
-    ${list('Best draft picks', P.drafts.steals.map((r) => [signed(r.surplus), `${esc(r.player)} <span class="dim">by ${esc(r.manager)}</span>`, `${r.year} · ${climb(r)}`]), 'Spots climbed at his position, from where he was claimed (keepers go first) to where he finished among everyone at that position.')}
-    ${list('Worst early picks', P.drafts.busts.map((r) => [signed(r.surplus), `${esc(r.player)} <span class="dim">by ${esc(r.manager)}</span>`, `${r.year} · ${climb(r)}`]), 'Rounds 1–3: spots dropped at his position. A pick can drop no lower than the last player claimed there.')}
+    ${list('Best draft picks', P.drafts.steals.map(ofPick), 'Spots climbed at the position, from where the player was claimed (keepers go first) to where they finished among everyone at it.')}
+    ${list('Worst early picks', P.drafts.busts.map(ofPick), 'Rounds 1 to 3: spots dropped at the position. A pick can drop no lower than the last player claimed there.')}
   </div>
   <h2>Best drafters</h2><p class="note">Average points per draft above what those draft spots usually score, keepers left out. Grades are by season, oldest first.</p>
-  ${table([['Manager'], ['Per season', 'r'], ['Total', 'r'], ['Grades'], ['Best draft']], P.drafts.drafters.map((d, i) => `<tr><td class="name">${esc(d.manager)}</td><td class="r">${i === 0 ? `<span class="flag">${signed(d.perSeason)}</span>` : signed(d.perSeason)}</td><td class="r">${signed(Math.round(d.value))}</td><td>${d.grades.split('').join(' ')}</td><td data-v="${d.best.value}">${d.best.year} <span class="dim">(${signed(Math.round(d.best.value))})</span></td></tr>`), 'sort')}
+  ${table([['Manager'], ['Per season', 'r'], ['Total', 'r'], ['Best draft'], ['Grades']], P.drafts.drafters.map((d, i) => `<tr><td class="name">${esc(d.manager)}</td><td class="r">${flagFirst(i, signed(d.perSeason))}</td><td class="r">${signed(Math.round(d.value))}</td><td data-v="${d.best.value}">${d.best.year} <span class="dim">(${signed(Math.round(d.best.value))})</span></td><td>${d.grades.split('').join(' ')}</td></tr>`), '', [1, 'descending'])}
   <h2>Each manager's top players</h2><p class="note">Most points in that manager's starting lineup, all seasons.</p>
   ${table([['Manager'], ['Top player'], ['Pts', 'r'], ['Second'], ['Pts', 'r'], ['Third'], ['Pts', 'r']], P.mvps.map((m) => `<tr><td class="name">${esc(m.manager)}</td>${[0, 1, 2].map((i) => m.players[i] ? `<td>${esc(m.players[i].name)}</td><td class="r">${pts(m.players[i].points)}</td>` : '<td></td><td></td>').join('')}</tr>`))}`;
-}
+};
 
-// Trades (only when the trade history was collected)
+// ---- Trades (only when the trade history was collected)
 const T = D.trades;
-if (T) {
-  const got = (x) => [...x.players.map((p) => `${esc(p.name)}${p.points ? ` <span class="dim">${pts(p.points)}</span>` : ''}`), ...x.picks.map((k) => `<span class="dim">${esc(k)}</span>`)].join(', ') || '<span class="dim">nothing listed</span>';
-  const tradeRow = (t) => `<tr><td>${t.date}</td>${t.sides.map((x, i) => `<td class="name">${t.winner === i ? `<span class="flag">${esc(x.manager)}</span>` : esc(x.manager)}${x.grade ? ` <span class="grade" title="Trade grade">${x.grade}</span>` : ''}</td><td style="white-space:normal">${got(x)}</td>`).join('')}</tr>`;
-  $('#p-trades').innerHTML = `<h2>Trades</h2><p class="note">Every trade since ${D.seasons[0].year}. A trade's winner (flagged) is the side whose new players scored more in its starting lineup for the rest of that season. Draft picks are listed but not scored. Each side gets a letter grade for how far ahead or behind it came out, measured against the usual gap in this league's trades: a close trade is a C for both.</p>
-  ${list('Most lopsided trades', T.lopsided.map((t) => { const w = t.sides[t.winner], l = t.sides[1 - t.winner]; return [pts(t.margin), `${esc(w.manager)} <span class="dim">${w.grade}</span> over ${esc(l.manager)} <span class="dim">${l.grade}</span>`, `${t.year} · ${w.players.map((p) => esc(p.name)).join(', ')} for ${l.players.map((p) => esc(p.name)).join(', ')}`]; }), 'Points gained over the other side.')}
-  <h2>Trade records</h2><p class="note">Record in trades where both sides got players, and net points gained from them. The grade is for points gained per trade, against the other managers.</p>
-  ${table([['Manager'], ['Grade', 'r'], ['Trades', 'r'], ['Record', 'r'], ['Net pts', 'r']], T.managers.map((m, i) => `<tr><td class="name">${esc(m.manager)}</td><td class="r grade" data-v="${'FDCBA'.indexOf(m.grade)}">${m.grade ?? '<span class="dim">–</span>'}</td><td class="r">${m.trades}</td><td class="r" data-v="${m.wins - m.losses}">${rec(m.wins, m.losses)}</td><td class="r">${i === 0 ? `<span class="flag">${(m.net > 0 ? '+' : '') + pts(m.net)}</span>` : (m.net > 0 ? '+' : '') + pts(m.net)}</td></tr>`), 'sort')}
-  <h2>Favorite trade partners</h2>
-  ${table([['Managers'], ['Trades', 'r']], T.partners.map((p) => `<tr><td class="name">${esc(p.pair)}</td><td class="r">${p.trades}</td></tr>`))}
-  <div class="picker"><h2>Every trade</h2><select id="ty" aria-label="Trade season">${[...new Set(T.trades.map((t) => t.year))].map((y) => `<option>${y}</option>`).join('')}</select></div><div id="tradelist"></div>`;
-  const tradeYear = (y) => { const ts = T.trades.filter((t) => t.year == y); $('#tradelist').innerHTML = ts.length ? table([['Date'], ['Team'], ['Got'], ['Team'], ['Got']], ts.map(tradeRow)) : '<p class="note">No trades this season.</p>'; };
-  $('#ty').onchange = (e) => { tradeYear(e.target.value); enter($('#tradelist'), { y: 0, ms: 150 }); }; tradeYear($('#ty').value);
-}
+draw.trades = () => {
+  const got = (x) => [...x.players.map((p) => `<b>${esc(p.name)}</b>${p.points ? ` ${pts(p.points)}` : ''}`), ...x.picks.map((k) => esc(k).replace(/^Round (?=\d)/, 'Round\u00a0'))].join(', ') || 'Nothing listed';
+  const grade = (g) => g ? `<span class="grade"><span class="sr">Grade </span>${g}</span>` : '';
+  const deal = (t) => `<li><time>${esc(t.date)}</time>${t.sides.map((x, i) => `<div class="side${t.winner === i ? ' won' : ''}"><p class="nm">${esc(x.manager)}${grade(x.grade)}</p><p class="got">${got(x)}</p></div>`).join('')}</li>`;
+  const tradeYears = [...new Set(T.trades.map((t) => t.year))], names = (x) => x.players.map((p) => esc(p.name)).join(', ');
+  $('#p-trades').innerHTML = `<h2>Trades</h2><p class="note">A trade's winner is the side whose new players scored more in its starting lineup for the rest of that season. Draft picks are listed but not scored. Each side gets a letter grade for how far ahead or behind it came out, measured against the usual gap in this league's trades: a close trade is a C for both.</p>
+  ${list('Most lopsided trades', T.lopsided.map((t) => { const w = t.sides[t.winner], l = t.sides[1 - t.winner]; return ['+' + pts(t.margin), `${esc(w.manager)} <span class="dim">over ${esc(l.manager)}</span>`, `${t.year} · ${names(w)} for ${names(l)}`]; }), 'Points gained over the other side.', 'pair')}
+  <div class="beside"><div><h2>Trade records</h2><p class="note">Record in trades where both sides got players, and net points gained from them. The grade is for points gained per trade, against the other managers.</p>
+  ${table([['Manager'], ['Grade', 'r'], ['Trades', 'r'], ['Record', 'r'], ['Net pts', 'r']], T.managers.map((m, i) => `<tr><td class="name">${esc(m.manager)}</td><td class="r grade" data-v="${m.grade ? 'FDCBA'.indexOf(m.grade) : ''}">${m.grade ?? none}</td><td class="r">${m.trades}</td><td class="r" data-v="${m.wins - m.losses}">${rec(m.wins, m.losses)}</td><td class="r">${flagFirst(i, signedPts(m.net))}</td></tr>`), '', [4, 'descending'])}</div>
+  <div><h2>Favorite trade partners</h2>
+  ${table([['Managers'], ['Trades', 'r']], T.partners.map((p) => `<tr><td class="name">${esc(p.pair)}</td><td class="r">${p.trades}</td></tr>`))}</div></div>
+  <div class="picker" id="every-trade"><h2>Every trade</h2><select id="ty" aria-label="Trade season">${options(tradeYears)}</select>${copyButton()}</div><p class="note">What each side got, and the points it scored there. Winner in bold.</p><div id="tradelist"></div>`;
+  let tradesShown;
+  $('#ty').onchange = (e) => go('trades', [e.target.value], { from: 'ty' });
+  views.trades = {
+    set([y]) {
+      const year = sameName(tradeYears, y) ?? tradeYears[0];
+      if (year !== tradesShown) {
+        $('#ty').value = year; tradesShown = year;
+        const ts = T.trades.filter((t) => t.year === year);
+        $('#tradelist').innerHTML = ts.length ? `<ul class="deals">${ts.map(deal).join('')}</ul>` : '<p class="note">No trades this season.</p>';
+      }
+      return y != null && sameName(tradeYears, y) ? [year] : [];
+    },
+    full: () => [$('#ty').value], title: ([y]) => `${y} trades`, anchor: '#every-trade',
+    react: () => enter($('#tradelist'), { ms: 150 }),
+  };
+};
 
-// Waivers (only when adds and drops were collected)
+// ---- Waivers (only when adds and drops were collected)
 const W = D.waivers;
-if (W) {
+draw.waivers = () => {
   const top = W.pickups[0];
-  $('#p-waivers').innerHTML = `<h2>Waiver wire</h2>${top ? `<div class="callout"><span class="big">${Math.round(top.points)}</span><div><b>${esc(top.name)}</b> <span class="dim">by ${esc(top.manager)}, ${top.year}</span><small>Best pickup ever: ${pts(top.points)} points started after a Week ${top.week} add</small></div></div>` : ''}
-  <p class="note" style="margin-top:14px">Every add and drop since ${D.seasons[0].year}. A pickup is worth the points the player scored in that manager's starting lineup after the add, for the rest of that season.</p>
-  ${table([['Manager'], ['Pickup pts', 'r'], ['Moves', 'r'], ['Pickups', 'r'], ['Pts per pickup', 'r'], ['Best pickup']], W.managers.map((m, i) => `<tr><td class="name">${esc(m.manager)}</td><td class="r">${flagFirst(i, pts(m.points))}</td><td class="r">${m.moves}</td><td class="r">${m.adds}</td><td class="r">${pts(m.adds ? m.points / m.adds : 0)}</td><td data-v="${m.best?.points ?? ''}">${m.best ? `${esc(m.best.name)} <span class="dim">${m.best.year} · ${pts(m.best.points)}</span>` : '<span class="dim">–</span>'}</td></tr>`), 'sort')}
+  $('#p-waivers').innerHTML = `<h2>Waiver wire</h2>${top ? callout(Math.round(top.points), `<b>${esc(top.name)}</b> <span class="dim">by ${esc(top.manager)}, ${top.year}</span>`, `Best pickup ever: ${pts(top.points)} points started after a Week ${top.week} add`) : ''}
+  <p class="note">Every add and drop since ${since}. A pickup is worth the points the player scored in that manager's starting lineup after the add, for the rest of that season.</p>
+  ${table([['Manager'], ['Pickup pts', 'r'], ['Moves', 'r'], ['Pickups', 'r'], ['Pts per pickup', 'r'], ['Best pickup']], W.managers.map((m, i) => `<tr><td class="name">${esc(m.manager)}</td><td class="r">${flagFirst(i, pts(m.points))}</td><td class="r">${m.moves}</td><td class="r">${m.adds}</td><td class="r">${pts(m.adds ? m.points / m.adds : 0)}</td><td data-v="${m.best?.points ?? ''}">${m.best ? `${esc(m.best.name)} <span class="dim">${m.best.year} · ${pts(m.best.points)}</span>` : none}</td></tr>`), '', [1, 'descending'])}
   <div class="board">
-    ${list('Best pickups', W.pickups.map((r) => [pts(r.points), `${esc(r.name)} <span class="dim">by ${esc(r.manager)}</span>`, `${r.year} · added Week ${r.week}${r.pos ? ` · ${esc(r.pos)}` : ''}`]), 'Points started for the manager who added him.')}
-    ${list('Worst drops', W.drops.map((r) => [pts(r.points), `${esc(r.name)} <span class="dim">dropped by ${esc(r.manager)}</span>`, `${r.year} · Week ${r.week} · then started for ${r.to.map(esc).join(', ')}`]), 'Points the player went on to start for other teams that season.')}
+    ${list('Best pickups', W.pickups.map((r) => [pts(r.points), byManager(r), `${r.year} · added Week ${r.week}${r.pos ? ` · ${esc(r.pos)}` : ''}`]), 'Points started for the manager who added the player.')}
+    ${list('Worst drops', W.drops.map((r) => [pts(r.points), byManager(r, 'dropped by'), `${r.year} · Week ${r.week} · then started for ${r.to.map(esc).join(', ')}`]), 'Points the player went on to start for other teams that season.')}
   </div>`;
-}
+};
 
-// Rivalries
-const names = D.managers.map((m) => m.manager).toSorted((a, b) => a.localeCompare(b));
-const opts = (sel) => names.map((n) => `<option ${n === sel ? 'selected' : ''}>${esc(n)}</option>`).join('');
+// ---- Rivalries
+draw.rivals = () => {
+const names = D.managers.map((m) => m.manager).toSorted(az);
 // Rivalry groups from league.json: titles all-time, then each season's record in games among the group.
-const andList = (a) => a.length < 3 ? a.join(' and ') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
 const groups = D.rivalryGroups.map((B) => {
   const top = B.allTime[0], n = top.titles.length, tied = B.allTime.filter((r) => r.titles.length === n);
-  const lead = n ? `<div class="callout"><span class="big">${n}</span><div><b>${tied.length > 1 ? `${tied.map((r) => esc(r.manager)).join(' and ')} are tied` : `${esc(top.manager)} leads`}</b><small>Titles: ${B.allTime.map((r) => `${esc(r.manager)} ${r.titles.length}`).join(', ')}</small></div></div>` : '';
-  const cell = (r) => r.wins + r.losses + r.ties ? `${rec(r.wins, r.losses, r.ties)} <span class="dim">· ${pts(r.pf)}</span>` : '<span class="dim">–</span>';
+  const lead = n ? callout(n, `<b>${tied.length > 1 ? `${andList(tied.map((r) => esc(r.manager)))} are tied` : `${esc(top.manager)} leads`}</b>`, `Titles: ${B.allTime.map((r) => `${esc(r.manager)} ${r.titles.length}`).join(', ')}`) : '';
+  const cell = (r) => r.wins + r.losses + r.ties ? `${rec(r.wins, r.losses, r.ties)} <span class="dim">· ${pts(r.pf)}</span>` : none;
   const winner = (s) => !s.leader ? '<span class="dim">Tied</span>' : s.complete ? esc(s.leader) : `${esc(s.leader)} <span class="dim">leads</span>`;
   return `<h2>${esc(B.title)}</h2>${lead}` +
-    table([['Manager'], ['Titles', 'r'], ['Record', 'r'], ['Points', 'r']], B.allTime.map((r) => `<tr><td class="name">${esc(r.manager)}</td><td class="r">${r.titles.length || '<span class="dim">–</span>'}</td><td class="r" data-v="${r.wins}">${rec(r.wins, r.losses, r.ties)}</td><td class="r">${pts(r.pf)}</td></tr>`), 'sort') +
-    `<p class="note" style="margin-top:12px">${esc(andList(B.names))}. Each season goes to the best record in games among them, and points in those games break a tie. Every game they played each other counts, playoffs included.</p><h3 style="margin-top:28px">By season</h3>` +
+    table([['Manager'], ['Titles', 'r'], ['Record', 'r'], ['Points', 'r']], B.allTime.map((r) => `<tr><td class="name">${esc(r.manager)}</td><td class="r" data-v="${r.titles.length}">${r.titles.length || none}</td><td class="r" data-v="${r.wins}">${rec(r.wins, r.losses, r.ties)}</td><td class="r">${pts(r.pf)}</td></tr>`), '', [1, 'descending']) +
+    `<p class="note">${esc(andList(B.names))}. Each season goes to the best record in games among them, and points in those games break a tie. Every game they played each other counts, playoffs included.</p><h3>By season</h3>` +
     table([['Season'], ['Winner'], ...B.names.map((n) => [esc(n), 'r'])], B.seasons.toReversed().map((s) => `<tr><td>${s.year}</td><td class="name">${winner(s)}</td>${s.rows.map((r, i) => `<td class="r${B.names[i] === s.leader ? ' w' : ''}">${cell(r)}</td>`).join('')}</tr>`));
 }).join('');
-$('#p-rivals').innerHTML = `<h2>Head to head</h2><div class="vs"><select id="ra" aria-label="First manager">${opts(names[0])}</select><span>VS</span><select id="rb" aria-label="Second manager">${opts(names[1])}</select></div><div id="rv"></div>${groups}
-<h2>Every matchup</h2><p class="note">Row manager's record against the column manager, playoffs included. Tap a record to see the games.</p>
-${table([['', ''], ...names.map((n) => [esc(n), ''])], names.map((a) => `<tr><th scope="row">${esc(a)}</th>${names.map((b) => {
+$('#p-rivals').innerHTML = `<div class="picker" id="duel"><h2>Head to head</h2>${copyButton()}</div><div class="vs"><select id="ra" aria-label="First manager">${options(names)}</select><span>VS</span><select id="rb" aria-label="Second manager">${options(names)}</select></div><div id="rv"></div>${groups}
+<h2>Every matchup</h2><p class="note">Row manager's record against the column manager, playoffs included. Press a record to see the games.</p>
+${table([[''], ...names.map((n) => [esc(n)])], names.map((a) => `<tr><th scope="row">${esc(a)}</th>${names.map((b) => {
   const r = D.rivalries[`${a}|${b}`];
   if (a === b) return '<td class="self"></td>';
   if (!r) return '<td class="dim">–</td>';
-  return `<td><button class="${r.w > r.l ? 'up' : r.w < r.l ? 'down' : ''}" data-a="${esc(a)}" data-b="${esc(b)}">${rec(r.w, r.l, r.t)}</button></td>`;
+  return `<td><button type="button" class="${r.w > r.l ? 'up' : r.w < r.l ? 'down' : ''}" data-a="${esc(a)}" data-b="${esc(b)}" aria-label="${esc(a)} against ${esc(b)}: ${rec(r.w, r.l, r.t)}"><span>${rec(r.w, r.l, r.t)}</span></button></td>`;
 }).join('')}</tr>`), 'matrix')}`;
-function rivalry() {
-  const a = $('#ra').value, b = $('#rb').value, r = D.rivalries[`${a}|${b}`];
-  if (a === b) return ($('#rv').innerHTML = '<p class="verdict">Pick two different managers</p>');
-  if (!r) return ($('#rv').innerHTML = '<p class="verdict">No games played</p>');
-  const hi = Math.max(r.w, r.l), lo = Math.min(r.w, r.l);
-  const verdict = r.w === r.l ? `Tied ${rec(r.w, r.l, r.t)}` : `${esc(r.w > r.l ? a : b)} leads ${rec(hi, lo, r.t)}`;
-  $('#rv').innerHTML = `<div class="score" aria-label="${esc(a)} ${r.w}, ${esc(b)} ${r.l}"><span class="${r.w > r.l ? 'lead' : ''}">${r.w}</span><i>–</i><span class="${r.l > r.w ? 'lead' : ''}">${r.l}</span>${r.t ? `<i>–</i><span>${r.t}</span>` : ''}</div><p class="verdict">${verdict}</p>` +
-    table([['Game'], [esc(a), 'r'], [esc(b), 'r']], r.games.toReversed().map(([y, w, p, m, t]) => `<tr><td>${y} · Week ${w}${po(p)}</td><td class="r ${m > t ? 'w' : 'l'}">${pts(m)}</td><td class="r ${t > m ? 'w' : 'l'}">${pts(t)}</td></tr>`));
+const verdict = (a, b, r) => !r ? 'No games played' : r.w === r.l ? `Tied ${rec(r.w, r.l, r.t)}` : `${r.w > r.l ? a : b} leads ${rec(Math.max(r.w, r.l), Math.min(r.w, r.l), r.t)}`;
+function rivalry(a, b) {
+  const r = D.rivalries[`${a}|${b}`];
+  for (const x of $$('.matrix button')) if (x.dataset.a === a && x.dataset.b === b) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current');
+  if (!r) { $('#rv').innerHTML = `<p class="verdict">${verdict(a, b, r)}</p>`; return; }
+  const games = r.games.toReversed(), [last] = games; // [year, week, playoff, a's points, b's points], newest first
+  const mean = (i) => pts(games.reduce((n, g) => n + g[i], 0) / games.length);
+  const wonBy = (g) => g[3] > g[4] ? a : g[3] < g[4] ? b : null;
+  const big = games.reduce((x, g) => Math.abs(g[3] - g[4]) > Math.abs(x[3] - x[4]) ? g : x);
+  let run = 1; while (wonBy(last) && run < games.length && wonBy(games[run]) === wonBy(last)) run++;
+  const fact = (k, v) => `<div class="award"><dt>${k}</dt><dd>${v}</dd></div>`;
+  const facts = [
+    fact('Average', `${esc(a)} ${mean(3)}, ${esc(b)} ${mean(4)}`),
+    wonBy(big) ? fact('Biggest win', `${esc(wonBy(big))} by ${pts(Math.abs(big[3] - big[4]))} <small>${big[0]} · Week ${big[1]}</small>`) : '',
+    fact('Latest', !wonBy(last) ? `Tied <small>${last[0]} · Week ${last[1]}</small>` : run > 1 ? `${esc(wonBy(last))} won the last ${run}` : `${esc(wonBy(last))} won <small>${last[0]} · Week ${last[1]}</small>`),
+  ].join('');
+  $('#rv').innerHTML = `<div class="duel"><div><div class="score" role="img" aria-label="${esc(a)} ${r.w}, ${esc(b)} ${r.l}${r.t ? `, ${plural(r.t, 'tie')}` : ''}"><span class="${r.w > r.l ? 'lead' : ''}">${r.w}</span><i>–</i><span class="${r.l > r.w ? 'lead' : ''}">${r.l}</span>${r.t ? `<i>–</i><span>${r.t}</span>` : ''}</div><p class="verdict">${esc(verdict(a, b, r))}</p><dl class="facts">${facts}</dl></div>` +
+    table([['Game'], [esc(a), 'r'], [esc(b), 'r']], games.map(([y, w, p, m, t]) => `<tr><td>${y} · Week ${w}${po(p)}</td><td class="r ${m > t ? 'w' : 'l'}">${pts(m)}</td><td class="r ${t > m ? 'w' : 'l'}">${pts(t)}</td></tr>`)) + '</div>';
+  settle($('#rv'));
 }
-const pick = () => { rivalry(); enter($('#rv .score'), { y: 0, ms: 200, scale: 0.96 }); enter($('#rv .wrap'), { y: 0, ms: 150, delay: 60 }); };
-$('#ra').onchange = $('#rb').onchange = pick; rivalry();
-$('#p-rivals').addEventListener('click', (e) => { const c = e.target.closest('.matrix button'); if (c) { $('#ra').value = c.dataset.a; $('#rb').value = c.dataset.b; pick(); $('#ra').scrollIntoView({ behavior: 'smooth', block: 'center' }); } });
+let pair = [];
+views.rivals = {
+  set([x, y]) {
+    let a = sameName(names, x), b = sameName(names, y);
+    const known = a != null && b != null && a !== b;
+    if (!known) { a ??= names[0]; b = names.find((n) => n !== a) ?? a; }
+    if (a !== pair[0] || b !== pair[1]) { pair = [a, b]; $('#ra').value = a; $('#rb').value = b; rivalry(a, b); }
+    return known ? pair : [];
+  },
+  full: () => pair, title: ([a, b]) => `${a} vs ${b}`,
+  // The new score lands: each number rises into place and the leader's is stamped on.
+  react() {
+    $$('#rv .score span').forEach((el, i) => el.classList.contains('lead') ? enter(el, { scale: 1.25, ms: 260, delay: 90 }) : enter(el, { y: 24, ms: 260, delay: i * 30 }));
+    for (const el of $$('#rv .verdict, #rv .facts, #rv .scroll')) enter(el, { ms: 180, delay: 60 });
+  },
+};
+const meet = (a, b, from) => { go('rivals', [a, b], { from }); say(`${a} against ${b}: ${verdict(a, b, D.rivalries[`${a}|${b}`])}`); };
+// Picking the manager already on the other side swaps the two.
+$('#ra').onchange = (e) => meet(e.target.value, e.target.value === pair[1] ? pair[0] : pair[1], 'ra');
+$('#rb').onchange = (e) => meet(e.target.value === pair[0] ? pair[1] : pair[0], e.target.value, 'rb');
+{
+  // The row and column under the pointer (or the keyboard) light up, so a record is easy to trace to its two names.
+  const m = $('.matrix'); let lit = null;
+  const light = (cell) => {
+    if (cell === lit) return;
+    for (const c of $$('.hi', m)) c.classList.remove('hi');
+    lit = cell; if (!cell || cell.cellIndex === 0 || !cell.closest('tbody')) return;
+    for (const row of m.rows) row.cells[cell.cellIndex].classList.add('hi');
+    for (const c of cell.parentElement.cells) c.classList.add('hi');
+  };
+  m.addEventListener('pointerover', (e) => { if (e.pointerType !== 'touch') light(e.target.closest('td, th')); });
+  m.addEventListener('pointerleave', () => light(null));
+  m.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) light(e.target.closest('td')); });
+  m.addEventListener('focusout', () => light(null));
+  m.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    meet(b.dataset.a, b.dataset.b);
+    $('#duel').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' });
+  });
+}
+};
 
-// Drafts
-const signedPts = (n) => (n > 0 ? '+' : '') + pts(n);
+// ---- Drafts
+draw.drafts = () => {
 // One manager's draft: every pick in order, with what it scored against what that spot usually scores.
 function managerDraft(s, g, who) {
   const mine = s.draft.map((d, i) => [d, i + 1]).filter(([d]) => d[3] === who);
-  if (!mine.length) return `<p class="note">${esc(who)} didn't draft this season.</p>`;
   const team = g?.teams.find((t) => t.manager === who);
   const byPick = Object.fromEntries((g?.picks ?? []).map((p) => [p.overall, p]));
-  const head = team ? `<div class="callout"><span class="big">${team.grade}</span><div><b>${esc(who)}'s ${s.year} draft</b><small>${signedPts(team.value)} points above expected, ${pts(team.points)} points from real picks</small></div></div>` : `<h2>${esc(who)}'s ${s.year} draft</h2>`;
+  const best = Math.max(...mine.map(([, n]) => byPick[n]).filter((p) => p && !p.keeper).map((p) => p.value));
+  const head = team ? callout(team.grade, `<b>${esc(who)}'s ${s.year} draft</b>`, `${pts(Math.abs(team.value))} points ${team.value < 0 ? 'below' : 'above'} expected, ${pts(team.points)} in all, keepers left out`) : `<h2>${esc(who)}'s ${s.year} draft</h2>`;
   const rows = mine.map(([d, n]) => {
-    const p = byPick[n];
-    const value = !p ? '' : p.keeper ? '<span class="dim">kept</span>' : signedPts(p.value);
-    return `<tr><td>${d[0]}</td><td class="r">${n}</td><td class="name">${esc(d[2])}${(p ? p.keeper : d[4]) ? '<span class="po">Keeper</span>' : ''}</td><td>${p?.pos && p.pos !== 'UNK' ? p.pos : ''}</td><td class="r">${p ? pts(p.points) : ''}</td><td class="r">${p && !p.keeper ? pts(p.expected) : ''}</td><td class="r">${p && !p.keeper && p.value === Math.max(...mine.map(([, k]) => byPick[k]).filter((x) => x && !x.keeper).map((x) => x.value)) ? `<span class="flag">${value}</span>` : value}</td></tr>`;
+    const p = byPick[n], real = p && !p.keeper;
+    const graded = !g ? '' : `<td class="pos">${p?.pos && p.pos !== 'UNK' ? esc(p.pos) : ''}</td><td class="r">${p ? pts(p.points) : ''}</td><td class="r">${real ? pts(p.expected) : ''}</td><td class="r" data-v="${real ? p.value : ''}">${!p ? '' : p.keeper ? '<span class="dim">kept</span>' : p.value === best ? flag(signedPts(p.value)) : signedPts(p.value)}</td>`;
+    return `<tr><td class="name" data-v="${esc(d[2])}">${esc(d[2])}${(p ? p.keeper : d[4]) ? '<span class="po">Keeper</span>' : ''}</td><td class="r">${d[0]}</td><td class="r">${n}</td>${graded}</tr>`;
   });
-  return head + table([['Rd'], ['Overall', 'r'], ['Player'], ['Pos'], ['Pts', 'r'], ['Expected', 'r'], ['Value', 'r']], rows) +
-    (g ? `<p class="note">Expected is what picks at that spot at that position have scored in this league, on average. Keepers aren't graded.</p>` : '<p class="note">Points and grades come once the season is over.</p>');
+  return head + table([['Player'], ['Round', 'r', 'asc'], ['Overall', 'r', 'asc'], ...(g ? [['Pos', 'pos'], ['Pts', 'r'], ['Expected', 'r'], ['Value', 'r']] : [])], rows, '', [2, 'ascending']) +
+    `<p class="note">${g ? "Expected is what picks at that spot at that position have scored in this league, on average. Keepers aren't graded." : 'Points and grades come once the season is over.'}</p>`;
 }
-function draft(year) {
-  const s = D.seasons.find((x) => x.year == year);
-  const who = $('#dm').value;
-  if (!s.draft.length) return ($('#draft').innerHTML = '<p class="note">No draft results for this season.</p>');
-  const g = P?.drafts.bySeason[year];
-  if (who) return ($('#draft').innerHTML = managerDraft(s, g, who));
-  const rounds = Math.max(...s.draft.map((d) => d[0]));
-  const perRound = s.draft.filter((d) => d[0] === 1).length;
-  const grades = g ? `<h2>Draft grades</h2><p class="note">Points each manager's picks scored above what those draft spots usually score in this league, added up. Graded against every draft since ${D.seasons[0].year}. Keepers don't count.</p><dl class="awards grades">${g.teams.map((t, i) => `<div class="award${i === 0 ? ' top' : ''}"><dt>${t.grade}</dt><dd><button class="link" data-who="${esc(t.manager)}">${esc(t.manager)}</button> <small>${signedPts(t.value)} pts</small></dd></div>`).join('')}</dl>
-    <div class="board">${list('Best value', g.steals.map((r) => [(r.surplus > 0 ? '+' : '') + r.surplus, `${esc(r.player)} <span class="dim">by ${esc(r.manager)}</span>`, `claimed ${r.pos}${r.posSlot}, ${r.posRank ? `finished ${r.pos}${r.posRank}` : 'never played'}`]))}${list('Worst early picks', g.busts.map((r) => [r.surplus, `${esc(r.player)} <span class="dim">by ${esc(r.manager)}</span>`, `claimed ${r.pos}${r.posSlot}, ${r.posRank ? `finished ${r.pos}${r.posRank}` : 'never played'}`]))}</div><h2>Draft board</h2>` : '';
-  $('#draft').innerHTML = grades + table([['Rd'], ...Array.from({ length: perRound }, (_, i) => [`Pick ${i + 1}`])], Array.from({ length: rounds }, (_, r) =>
-    `<tr><th scope="row">${r + 1}</th>${s.draft.map((d, i) => [d, i + 1]).filter(([d]) => d[0] === r + 1).map(([d, n]) => `<td><b>${esc(d[2])}</b>${(g ? g.keepers.includes(n) : d[4]) ? '<span class="po">Keeper</span>' : ''}<small>${esc(d[3])}${g ? ` · ${pts(g.points[n])}` : ''}</small></td>`).join('')}</tr>`), 'draft');
+function draft(year, who) {
+  const s = D.seasons.find((x) => x.year === year), g = P?.drafts.bySeason[year];
+  if (!s.draft.length) { $('#draft').innerHTML = '<p class="note">No draft results for this season.</p>'; return; }
+  if (who) { $('#draft').innerHTML = managerDraft(s, g, who); settle($('#draft')); return; }
+  const rounds = Math.max(...s.draft.map((d) => d[0])), perRound = Math.max(...Array.from({ length: rounds }, (_, r) => s.draft.filter((d) => d[0] === r + 1).length));
+  const kept = (d, n) => g ? g.keepers.includes(n) : d[4];
+  const anyKept = s.draft.some((d, i) => kept(d, i + 1));
+  const ofPick = (r) => [signed(r.surplus), byManager(r), range(r)];
+  const grades = g ? `<h2>Draft grades</h2><p class="note">Points each manager's picks scored above what those draft spots usually score in this league, added up. Graded against every draft since ${since}. Keepers don't count.</p><dl class="awards grades">${g.teams.map((t, i) => `<div class="award${i === 0 ? ' top' : ''}"><dt>${t.grade}</dt><dd><button type="button" class="link" data-who="${esc(t.manager)}">${esc(t.manager)}</button> <small>${signedPts(t.value)} pts</small></dd></div>`).join('')}</dl>
+    <div class="board">${list('Best value', g.steals.map(ofPick), 'Spots climbed at the position.', '', false)}${list('Worst value', g.busts.map(ofPick), 'Rounds 1 to 3: spots dropped at the position.', '', false)}</div>` : '';
+  $('#draft').innerHTML = `${grades}${g ? '<h2>Draft board</h2>' : ''}${anyKept ? '<p class="note">K marks a keeper.</p>' : ''}` + table([['Rd'], ...Array.from({ length: perRound }, (_, i) => [`Pick ${i + 1}`])], Array.from({ length: rounds }, (_, r) =>
+    `<tr><th scope="row">${r + 1}</th>${s.draft.map((d, i) => [d, i + 1]).filter(([d]) => d[0] === r + 1).map(([d, n]) => `<td><b>${esc(d[2])}</b><small>${esc(d[3])}${g ? ` · ${pts(g.points[n])}` : ''}${kept(d, n) ? '<span class="po" title="Keeper">K<span class="sr">eeper</span></span>' : ''}</small></td>`).join('')}</tr>`), 'draft');
+  settle($('#draft'));
 }
+$('#p-drafts').innerHTML = `<div class="picker two"><h2>Draft</h2><select id="dy" aria-label="Draft season">${options(years)}</select><select id="dm" aria-label="Manager"></select>${copyButton()}</div><div id="draft"></div>`;
 // The manager list follows the season, since managers change.
-const draftManagers = (year) => {
-  const s = D.seasons.find((x) => x.year == year); const keep = $('#dm').value;
-  const names = [...new Set(s.draft.map((d) => d[3]).filter(Boolean))].toSorted((a, b) => a.localeCompare(b));
-  $('#dm').innerHTML = `<option value="">Big Board</option>${names.map((n) => `<option ${n === keep ? 'selected' : ''}>${esc(n)}</option>`).join('')}`;
+const drafters = (year) => [...new Set(D.seasons.find((x) => x.year === year).draft.map((d) => d[3]).filter(Boolean))].toSorted(az);
+let drafted;
+views.drafts = {
+  set([y, m]) {
+    const year = sameName(years, y) ?? years[0], who = m == null ? undefined : sameName(drafters(year), m), key = JSON.stringify([year, who]);
+    if (key !== drafted) {
+      drafted = key; $('#dy').value = year;
+      $('#dm').innerHTML = `<option value="">Big Board</option>${options(drafters(year), who)}`;
+      draft(year, who);
+    }
+    return y != null && sameName(years, y) ? [year, who].filter((x) => x != null) : [];
+  },
+  full: () => [$('#dy').value, $('#dm').value].filter(Boolean), title: ([y, m]) => m ? `${m}'s ${y} draft` : `${y} draft`,
+  react: () => enter($('#draft'), { ms: 150 }),
 };
-$('#p-drafts').innerHTML = `<div class="picker"><h2>Draft</h2><select id="dy" aria-label="Draft season">${D.seasons.toReversed().map((s) => `<option>${s.year}</option>`).join('')}</select><select id="dm" aria-label="Manager"></select></div><div id="draft"></div><p class="note">Scroll the board sideways for every pick.</p>`;
-const redraw = () => { draft($('#dy').value); enter($('#draft'), { y: 0, ms: 150 }); };
-$('#dy').onchange = () => { draftManagers($('#dy').value); redraw(); };
-$('#dm').onchange = redraw;
-$('#p-drafts').addEventListener('click', (e) => { const b = e.target.closest('button.link'); if (b) { $('#dm').value = b.dataset.who; redraw(); } });
-draftManagers($('#dy').value); draft($('#dy').value);
+$('#dy').onchange = () => go('drafts', [$('#dy').value, $('#dm').value].filter(Boolean), { from: 'dy' });
+$('#dm').onchange = () => go('drafts', [$('#dy').value, $('#dm').value].filter(Boolean), { from: 'dm' });
+$('#p-drafts').addEventListener('click', (e) => { const b = e.target.closest('button.link'); if (b) { go('drafts', [$('#dy').value, b.dataset.who]); scrollTo(0, topOfTab()); } });
+};
 
-const start = tabs.some(([id]) => id === location.hash.slice(1)) ? location.hash.slice(1) : 'hall';
-// First paint: place the bar without sliding, then lay the field once (champions in a stagger).
-$('#bar').style.transition = 'none'; show(start, false);
-document.fonts?.ready.then(() => { show(start, false); requestAnimationFrame(() => ($('#bar').style.transition = '')); });
-if (start === 'hall') {
-  document.querySelectorAll('.marker').forEach((m, i) => enter(m, { y: 10, ms: 450, delay: 80 + Math.min(i, 6) * 50 }));
+// ---- First view: the tabs, then the one the link names.
+function start() {
+  $('#tabs').insertAdjacentHTML('beforeend', tabs.map(([id, n]) => `<button type="button" role="tab" id="t-${id}" aria-controls="p-${id}" data-t="${id}"><span>${n}</span></button>`).join(''));
+  $('#panels').innerHTML = tabs.map(([id]) => `<section role="tabpanel" id="p-${id}" aria-labelledby="t-${id}" tabindex="0" hidden></section>`).join('');
+  strip($('#tabs'));
+  $('#bar').style.transition = 'none';
+  const { tab, args } = parse(location.hash), y = history.state?.y, hash = show(tab, args, { animate: false });
+  $('main').classList.remove('empty');
+  land(y, 0);
+  if (hash !== location.hash && location.hash.length > 1) setState(Math.round(scrollY), hash);
+  addEventListener('popstate', onHistory);
+  fonts.then(() => { placeBar(); centerTab(); requestAnimationFrame(() => { $('#bar').style.transition = ''; }); });
+  // Paint the field once: the goal line, then a yard line for each season with its champion.
+  paint($('.goal'), 'X', { ms: 500 });
+  if (tab === 'hall') $$('.marker').forEach((m, i) => {
+    const delay = 120 + Math.min(i, 7) * 50;
+    for (const line of $$('.yl', m)) paint(line, 'Y', { delay });
+    paint($('.hash', m), 'Y', { ms: 250, delay: delay + 200 });
+    for (const x of $$('.yr, .who, .tm', m)) enter(x, { y: 8, ms: 350, delay: delay + 80 });
+  });
+  playIn($(`#p-${tab}`));
 }
+// The inlined fonts take a moment to unpack. Waiting for them means one layout instead of two, and nothing jumps.
+const fonts = Promise.all([...document.fonts].map((f) => f.load())).catch(() => {});
+Promise.race([fonts, new Promise((r) => { setTimeout(r, 500); })]).then(start);
 </script>
 </body>
 </html>

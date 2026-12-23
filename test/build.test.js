@@ -1,6 +1,7 @@
 // End to end: runs the real build script on a small league in a temp folder and checks the page it writes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -20,10 +21,10 @@ function build(files, env = {}) {
   try {
     fs.mkdirSync(path.join(dir, 'data'));
     for (const [name, json] of Object.entries(files)) fs.writeFileSync(path.join(dir, 'data', name), JSON.stringify(json));
-    const run = spawnSync(process.execPath, [script], { cwd: dir, env: { ...process.env, ...env }, encoding: 'utf8' });
+    const run = spawnSync(process.execPath, [script], { cwd: dir, env: { ...process.env, SITE_URL: '', ...env }, encoding: 'utf8' });
     if (run.status !== 0) throw new Error(run.stderr);
     const html = fs.readFileSync(path.join(dir, 'data/site/index.html'), 'utf8');
-    return { out: run.stdout, warnings: run.stderr, html, data: JSON.parse(html.match(/const D = (.*);\n/)[1]) };
+    return { out: run.stdout, warnings: run.stderr, html, files: fs.readdirSync(path.join(dir, 'data/site')).toSorted(), data: JSON.parse(html.match(/const D = (.*);\n/)[1]) };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -58,6 +59,76 @@ test("text from the data can't break out of the page's script", () => {
   const { html, data } = build({ 'yahoo-history.json': [s] });
   assert.equal(html.match(/<\/script>/g).length, 1);
   assert.equal(data.seasons[0].teams[0].name, s.teams[0].name);
+});
+
+test('names with replacement patterns in them come through as they are', () => {
+  const s = season(2025, 3);
+  const name = "Cash $' $` $& $$ $1 Money";
+  s.teams[0].name = name;
+  const { html, data } = build({ 'yahoo-history.json': [s], 'league.json': { name } });
+  assert.equal(data.seasons[0].teams[0].name, name);
+  assert.equal(data.league, name);
+  assert.ok(html.includes("<title>Cash $&#39; $` $&#38; $$ $1 Money Hall of Fame</title>"));
+  assert.equal(html.match(/<!doctype html>/g).length, 1);
+  assert.equal(html.match(/<title>/g).length, 1);
+});
+
+const metaTag = (html, name) => html.match(new RegExp(`<meta (?:name|property)="${name}" content="([^"]*)">`))?.[1];
+
+test('the head describes the league, and escapes its name', () => {
+  const { html } = build({ 'yahoo-history.json': [season(2024, 3), season(2025, 3)], 'league.json': { name: '"><script>alert(1)</script> & \'Co\'' } });
+  const head = html.slice(0, html.indexOf('</head>'));
+  assert.equal(metaTag(head, 'og:title'), '&#34;&#62;&#60;script&#62;alert(1)&#60;/script&#62; &#38; &#39;Co&#39; Hall of Fame');
+  assert.match(metaTag(head, 'description'), /^Champions, .* 2024 to 2025\.$/);
+  assert.equal(metaTag(head, 'og:description'), metaTag(head, 'description'));
+  assert.doesNotMatch(head, /<script/);
+  assert.match(head, /<link rel="icon" type="image\/svg\+xml" href="data:/);
+});
+
+test('the link picture and address appear only when the site address is known', () => {
+  const files = { 'yahoo-history.json': [season(2025, 3)] };
+  const without = build(files);
+  for (const tag of ['og:url', 'og:image']) assert.equal(metaTag(without.html, tag), undefined);
+  assert.equal(metaTag(without.html, 'twitter:card'), 'summary');
+
+  const league = build({ ...files, 'league.json': { url: 'https://example.com/hof' } }).html;
+  assert.equal(metaTag(league, 'og:url'), 'https://example.com/hof/');
+  assert.equal(metaTag(league, 'og:image'), 'https://example.com/hof/social-card.png');
+  assert.equal(metaTag(league, 'twitter:card'), 'summary_large_image');
+
+  const env = build({ ...files, 'league.json': { url: 'https://example.com' } }, { SITE_URL: 'https://example.org/index.html?x="1"#hall' }).html;
+  assert.equal(metaTag(env, 'og:image'), 'https://example.org/social-card.png');
+
+  for (const url of ['javascript:alert(1)', 'example.com', 'ftp://example.com']) {
+    const bad = build(files, { SITE_URL: url });
+    assert.equal(metaTag(bad.html, 'og:image'), undefined, url);
+    assert.match(bad.warnings, /isn't an http\(s\) address/);
+  }
+});
+
+test('the page is one file: fonts are inside it, it asks no other server for anything, and its images sit beside it', () => {
+  const { html, files } = build({ 'yahoo-history.json': [season(2025, 3)] });
+  assert.deepEqual(files, ['apple-touch-icon.png', 'index.html', 'social-card.png']);
+  const faces = [...html.matchAll(/@font-face \{[^}]*url\(data:font\/woff2;base64,([A-Za-z0-9+/=]+)\)/g)];
+  assert.equal(faces.length, 4);
+  for (const [, b64] of faces) assert.equal(Buffer.from(b64, 'base64').subarray(0, 4).toString(), 'wOF2');
+  assert.doesNotMatch(html, /<!--HEAD-->|\/\*FONTS\*\/|SCRIPT_HASH/);
+  assert.doesNotMatch(html.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, ''), /https?:\/\//);
+  assert.ok(html.length < 400_000, `${html.length} bytes before any real data`);
+});
+
+test('the content security policy allows this script and nothing else', () => {
+  const { html } = build({ 'yahoo-history.json': [season(2025, 3)] });
+  const policy = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  assert.match(policy, /default-src 'none'/);
+  assert.ok(policy.includes(`script-src 'sha256-${crypto.createHash('sha256').update(script).digest('base64')}';`));
+  assert.doesNotMatch(html, /<[^>]+\son\w+=/); // no inline handlers, which it would block
+});
+
+test('the page knows which week a season in progress runs through', () => {
+  assert.deepEqual(build({ 'yahoo-history.json': [season(2025, 3), { ...season(2026, 2), finalThrough: 2 }] }).data.through, { year: 2026, week: 2 });
+  assert.equal(build({ 'yahoo-history.json': [season(2025, 3)] }).data.through, null);
 });
 
 test('league.json rivalryGroups adds each group, and warns about names it does not know', () => {
