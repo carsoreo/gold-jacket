@@ -101,7 +101,8 @@ const head = [
 ].join('\n');
 // So is the masthead, which then shows before the script has run.
 const count = (n, word) => `<span>${n} ${word}${n === 1 ? '' : 's'}</span>`;
-const masthead = `<h1>${attr(league)}</h1><p><b>Hall of Fame</b><span>Est. ${h.seasons[0].year}</span>${count(h.seasons.length, 'season')}${count(names.length, 'manager')}</p>`;
+const longest = Math.max(...league.split(/[\s-]+/).map((word) => word.length));
+const masthead = `<h1 style="--longest: ${longest}">${attr(league)}</h1><p><b>Hall of Fame</b><span>Est. ${h.seasons[0].year}</span>${count(h.seasons.length, 'season')}${count(names.length, 'manager')}</p>`;
 
 // Fonts go into the page itself, so it stays one file and asks no other server for anything.
 const site = new URL('../site/', import.meta.url);

@@ -37,7 +37,7 @@
 
   /* End zone */
   .endzone { position: relative; background: var(--endzone); padding: clamp(28px, 6vw, 56px) var(--edge) 28px; }
-  .endzone h1 { margin: 0; font: 400 clamp(60px, 15vw, 96px)/.88 var(--stencil); letter-spacing: -.01em; text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; }
+  .endzone h1 { margin: 0; font: 400 min(clamp(60px, 15vw, 96px), calc((100vw - 2 * var(--gutter)) / (var(--longest, 6) * .7)))/.88 var(--stencil); /* the build sets --longest to the longest word's letters, so no word is ever split */ letter-spacing: -.01em; text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; }
   /* Each fact carries its own dot, and the box clips the dot of whichever one starts a line */
   .endzone p { margin: 12px 0 0 -1.2em; text-wrap: balance; clip-path: inset(0 0 0 1.2em); font: 600 15px/1.6 var(--label); letter-spacing: .14em; text-transform: uppercase; color: var(--chalk-2); }
   .endzone p > * { display: inline-block; white-space: nowrap; }
@@ -154,7 +154,7 @@
   .picker { display: flex; align-items: center; gap: 12px; margin: 40px 0 12px; flex-wrap: wrap; scroll-margin-top: 64px; }
   .picker h2 { margin: 0; }
   .picker .copy { margin-left: auto; }
-  #rj { flex: 0 1 230px; min-width: 120px; width: 0; }
+  #rj { flex: 1 1 120px; min-width: 0; max-width: 230px; }
   select { appearance: none; min-height: 44px; max-width: 100%; background: var(--endzone) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23f4f4ee' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center; color: var(--chalk); border: 2px solid var(--chalk); border-radius: 2px; padding: 0 36px 0 12px; font: 800 16px var(--label); letter-spacing: .1em; text-overflow: ellipsis; cursor: pointer; transition: transform .16s var(--ease-out); }
   .copy { position: relative; display: inline-flex; align-items: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0; background: none; border: 0; color: var(--chalk-2); font: 800 14px var(--label); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; cursor: pointer; transition: transform .16s var(--ease-out), color .15s ease; }
   .copy .todo, .copy .done { display: inline-flex; align-items: center; gap: 8px; }
@@ -184,11 +184,12 @@
   .round h3 { font-size: 13px; color: var(--chalk-2); padding-bottom: 8px; border-bottom: 2px solid var(--chalk); }
   .round h3 small { font: inherit; font-weight: 600; letter-spacing: .08em; }
   .round ol { flex: 1; display: flex; flex-direction: column; list-style: none; margin: 0; padding: 6px 0 0; }
-  .tie { position: relative; flex: 1; display: grid; align-content: center; padding: 8px 0; }
+  .tie { position: relative; flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; padding: 8px 0; }
   .tie .s { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; height: 30px; line-height: 30px; color: var(--chalk-3); font-variant-numeric: tabular-nums; }
   .tie .s:first-child { border-bottom: 1px solid var(--chalk-3); }
   .tie .s.won { color: var(--chalk); font-weight: 700; }
   .tie .s span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tie .s span + span { flex: none; }
   .tie .s .flag { margin: 0 0 0 -5px; line-height: 24px; align-self: center; }
   .round:not(:last-child) .tie::after { content: ""; position: absolute; left: 100%; width: calc(var(--g) / 2); border-right: 1px solid var(--chalk-3); }
   .round:not(:last-child) .tie:nth-child(odd)::after { top: 50%; bottom: 0; border-top: 1px solid var(--chalk-3); }
@@ -270,6 +271,7 @@
     /* Standings fit a phone when the team sits under its manager */
     .standings .team { display: none; } .standings .sub { display: block; font-weight: 400; font-size: 13px; line-height: 17px; color: var(--chalk-2); white-space: normal; }
     th, td { padding-inline: 6px; } .standings td.name { width: 100%; }
+    table:not(.picks) td.name:first-child, .standings td.name { white-space: normal; }
   }
   @media (prefers-reduced-motion: reduce) { nav .bar, select, .copy, th button::after, .matrix button span { transition: none; } select:active, .copy:active, .rest-toggle:active, .matrix button:active span { transform: none; } }
   @media print {
@@ -626,9 +628,9 @@ draw.seasons = () => {
 const roundName = (left, n) => ['Final', 'Semifinals', 'Quarterfinals'][left] ?? `Round ${n + 1}`;
 function bracket(b) {
   if (!b) return '';
-  const name = (x, champ) => `<span title="${esc(x.manager)}">${champ ? flag(esc(x.manager)) : esc(x.manager)}</span>`;
+  const name = (x, champ) => `<span${champ ? ' class="flag"' : ''} title="${esc(x.manager)}">${esc(x.manager)}</span>`;
   const tie = (m, last) => `<li class="tie">${m.bye ? `<div class="s won"><span title="${esc(m.bye)}">${esc(m.bye)}</span></div><div class="s">Bye</div>`
-    : m.sides.map((x) => `<div class="s${x.won ? ' won' : ''}">${last && x.won ? flag(esc(x.manager)) : name(x)}<span>${pts(x.points)}</span></div>`).join('')}</li>`;
+    : m.sides.map((x) => `<div class="s${x.won ? ' won' : ''}">${name(x, last && x.won)}<span>${pts(x.points)}</span></div>`).join('')}</li>`;
   const third = b.third?.sides;
   return `<h2>Playoffs</h2><div class="bracket">${b.rounds.map((r, i) => `<div class="round"><h3>${roundName(b.rounds.length - 1 - i, i)}<small><span class="sep"> · </span>Week ${r[0].week}</small></h3><ol>${r.map((m) => tie(m, i === b.rounds.length - 1)).join('')}</ol></div>`).join('')}</div>
   ${third ? `<p class="note">Third place: ${esc(third[0].manager)} ${pts(third[0].points)}, ${esc(third[1].manager)} ${pts(third[1].points)}.</p>` : ''}`;
@@ -689,10 +691,10 @@ draw.managers = () => {
   const L = D.luck, A = D.accuracy;
   const lucky = L.luckiest[0];
   // An example with this league's own numbers: two thirds of the other teams in a week of the newest season.
-  const others = Math.max(1, D.seasons.at(-1).teams.length - 1), beat = Math.ceil(others * 2 / 3);
+  const others = D.seasons.at(-1).teams.length - 1, beat = Math.ceil(others * 2 / 3);
   const ofLuck = (r) => [signedPts(r.luck), esc(r.manager), `${r.year} · ${plural(r.wins, 'win')}, ${pts(r.expected)} expected`];
   const luck = `<h2>Luck index</h2>${lucky ? callout(signedPts(lucky.luck), `<b>${esc(lucky.manager)}, ${lucky.year}</b>`, `Luckiest season: ${plural(lucky.wins, 'win')} with scores worth ${pts(lucky.expected)}`) : ''}
-  <p class="note">Each week a score is set against every other team's, not just the one on the schedule. Beating ${beat} of the ${others} other teams is worth ${beat}/${others} of a win. Luck is real wins minus those expected wins, regular season only: above zero means the schedule helped.</p>
+  <p class="note">Each week a score is set against every other team's, not just the one on the schedule. ${others > 2 ? `Beating ${beat} of the ${others} other teams is worth ${beat}/${others} of a win. ` : ''}Luck is real wins minus those expected wins, regular season only: above zero means the schedule helped.</p>
   ${table([['Manager'], ['Luck', 'r'], ['Wins', 'r'], ['Expected', 'r'], ['Vs everyone', 'r'], ['Win % vs everyone', 'r']], L.managers.map((m, i) => `<tr><td class="name">${esc(m.manager)}</td><td class="r">${flagFirst(i, signedPts(m.luck))}</td><td class="r">${m.wins}</td><td class="r">${pts(m.expected)}</td><td class="r" data-v="${m.allWins}">${rec(m.allWins, m.allGames - m.allWins)}</td><td class="r">${pct(m.allPct)}</td></tr>`), '', [1, 'descending'])}
   <div class="board">
     ${list('Luckiest seasons', L.luckiest.map(ofLuck))}
@@ -867,10 +869,10 @@ function managerDraft(s, g, who) {
   const head = team ? callout(team.grade, `<b>${esc(who)}'s ${s.year} draft</b>`, `${pts(Math.abs(team.value))} points ${team.value < 0 ? 'below' : 'above'} expected, ${pts(team.points)} in all, keepers left out`) : `<h2>${esc(who)}'s ${s.year} draft</h2>`;
   const rows = mine.map(([d, n]) => {
     const p = byPick[n], real = p && !p.keeper;
-    const graded = !g ? '' : `<td class="pos">${p?.pos && p.pos !== 'UNK' ? esc(p.pos) : ''}</td><td class="r">${p ? pts(p.points) : ''}</td><td class="r">${real ? pts(p.expected) : ''}</td><td class="r" data-v="${real ? p.value : ''}">${!p ? '' : p.keeper ? '<span class="dim">kept</span>' : p.value === best ? flag(signedPts(p.value)) : signedPts(p.value)}</td>`;
-    return `<tr><td class="name" data-v="${esc(d[2])}">${esc(d[2])}${(p ? p.keeper : d[4]) ? '<span class="po">Keeper</span>' : ''}</td><td class="r">${d[0]}</td><td class="r">${n}</td>${graded}</tr>`;
+    const graded = !g ? '' : `<td class="r" data-v="${real ? p.value : ''}">${!p ? '' : p.keeper ? '<span class="dim">kept</span>' : p.value === best ? flag(signedPts(p.value)) : signedPts(p.value)}</td><td class="r">${p ? pts(p.points) : ''}</td><td class="r">${real ? pts(p.expected) : ''}</td><td class="pos">${p?.pos && p.pos !== 'UNK' ? esc(p.pos) : ''}</td>`;
+    return `<tr><td class="name" data-v="${esc(d[2])}">${esc(d[2])}${(p ? p.keeper : d[4]) ? '<span class="po">Keeper</span>' : ''}</td><td class="r">${d[0]}</td>${graded}<td class="r">${n}</td></tr>`;
   });
-  return head + table([['Player'], ['Round', 'r', 'asc'], ['Overall', 'r', 'asc'], ...(g ? [['Pos', 'pos'], ['Pts', 'r'], ['Expected', 'r'], ['Value', 'r']] : [])], rows, '', [2, 'ascending']) +
+  return head + table([['Player'], ['Round', 'r', 'asc'], ...(g ? [['Value', 'r'], ['Pts', 'r'], ['Expected', 'r'], ['Pos', 'pos']] : []), ['Overall', 'r', 'asc']], rows, 'picks', [1, 'ascending']) +
     `<p class="note">${g ? "Expected is what picks at that spot at that position have scored in this league, on average. Keepers aren't graded." : 'Points and grades come once the season is over.'}</p>`;
 }
 function draft(year, who) {
