@@ -34,15 +34,22 @@ const LETTER = { Q: 'QB', W: 'WR', R: 'RB', T: 'TE' };
 const FLEX = { FLEX: ['RB', 'WR', 'TE'], WRRB_FLEX: ['RB', 'WR'], REC_FLEX: ['WR', 'TE'], SUPER_FLEX: ['QB', 'RB', 'WR', 'TE'] };
 const accepts = (slot) => FLEX[slot] ?? (slot.includes('/') ? slot.split('/').map((c) => LETTER[c]) : [slot]);
 
-// The most points a roster could have scored that week: each slot takes the best player left who fits it, single
-// positions first and flex slots last (which is the best possible when flex slots take everything the others do).
+// A player fits a slot that takes his position, or the one he was actually started in (Yahoo lets some play two).
+const fits = (p, slot) => accepts(slot).includes(p.pos) || (p.pos === 'FLEX' && accepts(slot).length > 1) || p.slot === slot;
+
+// The most points a roster could have scored that week. Players are taken best first, and each gets in if the slots
+// can be reshuffled to make room for him; taken in that order, no other lineup can score more.
 export function bestLineup(slots, players) {
-  const left = players.toSorted((a, b) => b.points - a.points), picked = [];
-  for (const slot of slots.toSorted((a, b) => accepts(a).length - accepts(b).length)) {
-    const i = left.findIndex((p) => accepts(slot).includes(p.pos) || (p.pos === 'FLEX' && accepts(slot).length > 1) || p.slot === slot);
-    if (i >= 0) picked.push(...left.splice(i, 1));
-  }
-  return picked;
+  const held = slots.map(() => null);
+  const place = (p, tried) => slots.some((slot, i) => {
+    if (tried.has(i) || !fits(p, slot)) return false;
+    tried.add(i);
+    if (held[i] && !place(held[i], tried)) return false;
+    held[i] = p;
+    return true;
+  });
+  for (const p of players.toSorted((a, b) => b.points - a.points)) place(p, new Set());
+  return held.filter(Boolean);
 }
 
 // Lineup accuracy: points a manager's starters scored as a share of the best lineup his roster could have set.
