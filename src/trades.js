@@ -17,7 +17,8 @@ export function weekOf(season, date) {
   const m = /^(\w{3}) (\d+)/.exec(date ?? '');
   const month = m && ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(m[1]);
   if (!m || month < 0) return 1;
-  const day = Date.UTC(month < 7 ? season + 1 : season, month, Number(m[2])); // Jan-Jul belong to the season's tail
+  if (month > 0 && month < 7) return 1; // February to July is before the season
+  const day = Date.UTC(month ? season : season + 1, month, Number(m[2])); // January is the season's tail
   const sep1 = new Date(Date.UTC(season, 8, 1)).getUTCDay();
   const laborDay = 1 + ((8 - sep1) % 7);
   const week1Tuesday = Date.UTC(season, 8, laborDay + 1);
@@ -46,10 +47,12 @@ export function tradeStats(history, lineups, trades, { top = 10, positions = {} 
   const rows = lineupRows(history, lineups);
   const byKey = Object.groupBy(rows, (r) => `${r.year}|${r.team}|${r.name}`);
   const worth = assetValues(history, rows, positionOf(rows, positions));
+  const hasLineups = new Set(rows.map((r) => r.year));
   const list = [];
   for (const s of history.seasons) {
     const byId = Object.fromEntries(s.teams.map((t) => [t.id, t]));
-    const byName = Object.fromEntries(s.teams.map((t) => [clean(t.name), t.manager]));
+    const byName = {}; // two teams with one name: no telling whose pick it was
+    for (const t of s.teams) byName[clean(t.name)] = clean(t.name) in byName ? null : t.manager;
     for (const t of trades[s.year] ?? []) {
       // The trade week: the first week, from the week of the trade date on, that a traded player shows up on his
       // new team. Starting from the date matters when a player had been on that team before (a trade back).
@@ -70,7 +73,8 @@ export function tradeStats(history, lineups, trades, { top = 10, positions = {} 
         });
         return { manager: byId[side.team]?.manager ?? '?', players, picks, value: round2([...players, ...picks].reduce((a, x) => a + (x.value ?? 0), 0)) };
       });
-      const graded = sides.length === 2 && (worth.table ? sides.some((x) => x.players.length) : Number.isFinite(week) && sides.every((x) => x.players.length));
+      const listed = sides.every((x) => x.players.length || x.picks.length); // else something is missing from the record
+      const graded = sides.length === 2 && listed && hasLineups.has(s.year) && (worth.table ? sides.some((x) => x.players.length) : Number.isFinite(week) && sides.every((x) => x.players.length));
       list.push({ year: s.year, date: t.date, week: Number.isFinite(week) ? week : null, sides, graded, winner: null, margin: null });
     }
   }

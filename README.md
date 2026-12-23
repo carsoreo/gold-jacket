@@ -179,17 +179,17 @@ A group of two or more managers ranked against each other, set in `data/league.j
 
 Each season goes to the best record in the games the group played against each other, and points scored in those games break a tie. Every game between them counts, playoffs and consolation games included. The Rivalries tab shows each season's winner with everyone's record and points, and all-time titles. Without `rivalryGroups` nothing extra appears, and a group naming a manager the site doesn't know is skipped with a warning.
 
- How trades are graded
+### How trades are graded
 
 Everything is counted in points above what a free agent at that position would have scored, so a pick can be weighed against a player.
 
-- **A player** counts for the rest of the season he was traded in. In a keeper league he also counts for each season after it that someone keeps him, above what an ordinary keeper gives, since he takes up a keeper spot. Seasons still to come are estimated from how players that good have held up in your league.
-- **A pick** counts for what picks at that spot have been worth in your own drafts: a smooth curve through every pick made, not the one player it became. Used picks go by the spot they really had. Picks in the next draft count as early, mid or late by the standings, and picks further out as mid.
-- **Grades** compare the gap between the two sides with the average gap in your league's trades. An A is more than a full gap ahead, and a C on both sides is a trade nobody won. Trades of only picks are listed but not graded.
+- **A player** counts for the rest of the season he was traded in. In a keeper league he also counts for each season after it that someone keeps him, above what an ordinary keeper gives, since he takes up a keeper spot. Weeks and seasons still to come are estimated, from his pace so far and from how players that good have held up in your league.
+- **A pick** counts for what picks at that spot have been worth in your own drafts: a smooth curve through every pick made, not the one player it became. Used picks go by the exact spot they had. Picks in the next draft count as early, mid or late by the standings, and picks further out as mid.
+- **Grades** compare the gap between the two sides with the average gap in your league's trades. An A is more than a full gap ahead, and a C on both sides is a trade nobody won. Trades of only picks, and trades with nothing listed on one side, aren't graded.
 
-Picks are valued once 100 have been made in finished seasons (only drafts with keepers, in a keeper league). Before that, trades with players on both sides are graded on the players alone.
+Picks are valued once 100 have been made in finished seasons (only drafts with keepers, in a keeper league). Before that, trades with players on both sides are graded on the players alone, keeper value included.
 
- Picks the platform can't record
+### Picks the platform can't record
 
 Yahoo only trades picks for the next draft. If a deal also had later picks, add them by year in `data/extra-picks.json`, each manager with what they received:
 

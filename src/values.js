@@ -10,6 +10,7 @@
 
 const clean = (n) => n.replace(/[\uE000-\uF8FF]/g, '').replace(/\s+/g, ' ').trim();
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+const PACE = 0.8;
 const MIN_PICKS = 100; // fewer drafted players than this says too little about what a pick is worth
 
 export function assetValues(history, rows, posOf) {
@@ -59,23 +60,38 @@ export function assetValues(history, rows, posOf) {
   let ahead = 0;
   for (let i = 0; i < 50 && square; i++) ahead = fit.reduce((a, p) => a + (p.next == null ? 0 : p.v * (Math.max(0, p.next - keeperLevel) + ahead * p.next)), 0) / square;
 
-  // Everything after a season: finished seasons as they happened, then the estimate from the last finished one.
-  const later = (year, name) => {
-    const s = season[year], next = season[year + 1];
-    if (next && kept[year + 1].size && !kept[year + 1].has(name)) return 0;
-    if (next?.complete && kept[year + 1].size) return Math.max(0, seasonValue(year + 1, name) - keeperLevel) + later(year + 1, name);
+  // Once next season's keepers are known, a kept player is past the risk of being let go, so he gets his own line: a
+  // base plus a rate, fitted on the ones who were kept.
+  const held = fit.filter((p) => p.next != null).map((p) => ({ v: p.v, later: Math.max(0, p.next - keeperLevel) + ahead * p.next }));
+  const mv = mean(held.map((p) => p.v)), ml = mean(held.map((p) => p.later)), spread = held.reduce((a, p) => a + (p.v - mv) ** 2, 0);
+  const rate = spread ? held.reduce((a, p) => a + (p.v - mv) * (p.later - ml), 0) / spread : 0;
+  const ifKept = (v) => Math.max(0, ml + rate * (v - mv));
+
+  // The part of a season still to be played, at a player's pace so far. Hot starts cool off: in past seasons the weeks
+  // left gave about PACE of what the pace said.
+  const toCome = (year, name) => {
     const played = new Set((byYear[year] ?? []).map((r) => r.week)).size;
-    if (!keepable.has(posOf(name))) return 0;
-    // A season under way counts at its pace so far.
-    return ahead * seasonValue(year, name) * (s?.complete || !played ? 1 : Math.max(1, ((s?.playoffStart ?? 15) + 2) / played));
+    if (season[year].complete || !played) return 0;
+    return PACE * (seasonValue(year, name) / played) * Math.max(0, season[year].endWeek - played);
+  };
+
+  // Everything after a season: finished seasons as they happened, then the estimate from the last one played.
+  const later = (year, name) => {
+    const next = season[year + 1], known = next && kept[year + 1].size;
+    if (known && !kept[year + 1].has(name)) return 0;
+    if (known && next.complete) return Math.max(0, seasonValue(year + 1, name) - keeperLevel) + later(year + 1, name);
+    const v = seasonValue(year, name) + toCome(year, name);
+    if (known) return ifKept(v);
+    return keepable.has(posOf(name)) ? ahead * v : 0;
   };
   const player = (year, name, from) => {
-    const now = seasonValue(year, clean(name), from);
-    return { now, later: keeperLeague ? later(year, clean(name)) : 0 };
+    const n = clean(name);
+    return { now: seasonValue(year, n, from) + toCome(year, n), later: keeperLeague ? later(year, n) : 0 };
   };
 
   // Picks: a curve that falls with each pick and flattens out, least squares over every real pick in a comparable draft.
-  const drafts = history.seasons.filter((s) => s.complete && s.draft.length && !!kept[s.year].size === !!kept[history.seasons.at(-1).year].size);
+  // (A season without lineups says nothing about what its picks gave.)
+  const drafts = history.seasons.filter((s) => s.complete && s.draft.length && byYear[s.year] && !!kept[s.year].size === keeperLeague);
   const made = drafts.flatMap((s) => s.draft.filter((d) => !d.keeper).map((d) => {
     const v = player(s.year, d.player);
     return { spot: (d.round - 1) * s.teams.length + d.pick, value: v.now + v.later };
@@ -111,7 +127,8 @@ export function assetValues(history, rows, posOf) {
       }
       return { fits, spot: (round, manager) => (slot[manager] ? turn(round, slot[manager]) : null) };
     });
-    spots[s.year] = orders[1].fits > orders[0].fits ? orders[1].spot : orders[0].spot;
+    const snake = orders[1].fits > orders[0].fits;
+    spots[s.year] = { snake, spot: orders[snake ? 1 : 0].spot };
   }
 
   // Someone who left hands his picks to whoever took over his team: the newcomer who kept most of his players.
@@ -125,21 +142,25 @@ export function assetValues(history, rows, posOf) {
     return best && count(best) ? best : manager;
   };
 
-  // A pick by draft year, round and whose it was. Once that draft has happened its spot is known. For the next draft it
-  // follows the standings, worst first. Further out nobody knows, so it counts as the middle of the round.
+  // A pick by draft year, round and whose it was. Once that draft has happened its exact spot is known. For the next
+  // draft it's early, mid or late by the standings, worst first. Further out nobody knows, so it counts as the middle of the round.
   const pick = (year, round, original) => {
     if (!curve) return null;
     const manager = heir(original, year);
-    const s = season[year], prev = season[year - 1], teams = (s ?? prev ?? history.seasons.at(-1)).teams;
-    let slot = spots[year]?.(round, manager) ?? null;
+    const s = season[year], prev = season[year - 1], teams = (s?.teams.length ? s : prev ?? history.seasons.at(-1)).teams;
+    let slot = spots[year]?.spot(round, manager) ?? null;
     if (slot == null && !s?.draft.length && prev?.games.length) {
       const order = prev.teams.toSorted((a, b) => b.rank - a.rank).findIndex((t) => t.manager === manager);
-      if (order >= 0) slot = order + 1;
+      const snake = spots[history.seasons.findLast((x) => x.year < year && spots[x.year])?.year]?.snake; // as the last draft ran
+      if (order >= 0) slot = snake && round % 2 === 0 ? teams.length - order : order + 1;
+    }
+    if (slot != null && spots[year]) {
+      const drafted = s.draft.find((d) => d.round === round && d.pick === slot && !d.keeper);
+      return { third: null, value: at((round - 1) * teams.length + slot), became: drafted ? clean(drafted.player) : null };
     }
     const third = slot == null ? null : slot <= Math.round(teams.length * 0.3) ? 'early' : slot > Math.round(teams.length * 0.7) ? 'late' : 'mid';
     const middle = { early: 0.15, mid: 0.5, late: 0.85 }[third ?? 'mid'] * teams.length + 0.5;
-    const drafted = spots[year] && slot != null ? s.draft.find((d) => d.round === round && d.pick === slot && !d.keeper) : null;
-    return { third, value: at((round - 1) * teams.length + middle), became: drafted ? clean(drafted.player) : null };
+    return { third, value: at((round - 1) * teams.length + middle), became: null };
   };
   const rounds = Math.max(0, ...drafts.flatMap((s) => s.draft.filter((d) => !d.keeper).map((d) => d.round)));
   const size = history.seasons.at(-1)?.teams.length ?? 10;

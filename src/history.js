@@ -26,7 +26,7 @@ export function buildHistory(rawSeasons, aliases = {}) {
     if (!complete) games = games.filter((g) => g.week <= (s.finalThrough ?? Math.max(...games.map((x) => x.week)) - 1));
     const teams = Object.values(byId).toSorted((a, b) => a.rank - b.rank);
     return {
-      year: s.year, platform: s.platform ?? 'yahoo', keepersKnown: !!s.keepersKnown, complete, playoffStart, teams, games,
+      year: s.year, platform: s.platform ?? 'yahoo', keepersKnown: !!s.keepersKnown, complete, playoffStart, endWeek, teams, games,
       champion: complete ? teams.find((t) => t.rank === 1) : null,
       draft: (s.draft ?? []).map((d) => ({ ...d, player: draftName(d.player), manager: byId[d.team]?.manager, teamName: byId[d.team]?.name })),
     };

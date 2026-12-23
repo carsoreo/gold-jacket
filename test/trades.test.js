@@ -84,11 +84,11 @@ const league = (years, { rounds = 9 } = {}) => {
 const deal = (date, a, b) => ({ date, sides: [{ team: 1, players: [], picks: [], ...a }, { team: 2, players: [], picks: [], ...b }] });
 const picksOf = (t, i = 0) => t.trades[0].sides[i].picks;
 
-test('picks are worth what that spot has given, by early, mid or late, and a used one shows who it became', () => {
+test('picks are worth what that spot has given, and a used one shows who it became', () => {
   const { seasons, lineups: lu } = league([2020, 2021, 2022, 2023]);
   const t = tradeStats(buildHistory(seasons), lu, { 2022: [deal('Sep 20, 9:00 am', { players: [['Star 2', 'RB']], picks: ['Round 1', 'Round 1 (from Di FC)', 'Round 5'] }, { players: [['Star 1', 'RB']] })] });
   const [mid, late, fifth] = picksOf(t);
-  assert.deepEqual([mid.third, late.third], ['mid', 'late']); // Bob picks second of four, Di last
+  assert.deepEqual([mid.third, late.third], [null, null]); // the spot is known: Bob picked second of four, Di last
   assert.deepEqual([mid.became, late.became], ['P2023-1-2', 'P2023-1-4']);
   assert.ok(mid.value > late.value && late.value > fifth.value && fifth.value >= 0);
   assert.equal(t.trades[0].winner, 0); // even players, so the picks decide it
@@ -130,3 +130,36 @@ test('extra picks join the one trade they belong to', () => {
   assert.deepEqual(addExtraPicks(h, bad, { 2024: [{ date: 'Sep 1', picks: { Ann: [], Bob: ['2026 Round 1'] } }, { date: 'Sep 17', picks: { Ann: [], Zed: [] } }] }), ['2024 Sep 1', '2024 Sep 17']);
   assert.deepEqual(bad, list());
 });
+
+test('an undrafted season after the last one changes no pick values', () => {
+  const { seasons, lineups: lu } = league([2020, 2021, 2022, 2023]);
+  const list = { 2023: [deal('Sep 20, 9:00 am', { players: [['Star 2', 'RB']], picks: ['Round 1'] }, { players: [['Star 1', 'RB']] })] };
+  const next = { year: 2024, playoffStart: 3, draft: [], teams: seasons[0].teams, weeks: [] };
+  assert.deepEqual(tradeStats(buildHistory([...seasons, next]), lu, list).pickValues, tradeStats(buildHistory(seasons), lu, list).pickValues);
+});
+
+test('a season under way counts the weeks to come at the pace so far', () => {
+  const { seasons, lineups: lu } = league([2020, 2021, 2022, 2023]);
+  const list = { 2023: [deal('Sep 6, 9:00 am', { players: [['Star 2', 'RB']] }, { players: [['Filler 1', 'RB']] })] };
+  const full = tradeStats(buildHistory(seasons), lu, list).trades[0].sides[0].players[0].now;
+  const half = seasons.map((s) => (s.year === 2023 ? { ...s, playoffTeams: 4, weeks: s.weeks.slice(0, 2), finalThrough: 2 } : s));
+  const now = tradeStats(buildHistory(half), lu, list).trades[0].sides[0].players[0].now;
+  assert.ok(now > full * 0.7 && now < full * 1.05, `${now} of ${full}`);
+});
+
+test('in a snake league the next draft turns around in even rounds', () => {
+  const { seasons, lineups: lu } = league([2020, 2021, 2022, 2023]);
+  const snake = seasons.map((s) => ({ ...s, draft: s.draft.map((d) => (d.keeper || d.round % 2 ? d : { ...d, pick: 5 - d.pick })) }));
+  const t = tradeStats(buildHistory(snake), lu, { 2023: [deal('Sep 20, 9:00 am', { players: [['Star 2', 'RB']], picks: ['Round 1 (from Ann FC)', 'Round 2 (from Ann FC)'] }, { players: [['Star 1', 'RB']] })] });
+  assert.deepEqual(picksOf(t).map((p) => p.third), ['early', 'late']);
+});
+
+test('trades that can\'t be judged are not graded: nothing listed on a side, or no lineups that season', () => {
+  const { seasons, lineups: lu } = league([2020, 2021, 2022, 2023]);
+  const t = tradeStats(buildHistory(seasons), lu, { 2022: [deal('Sep 20, 9:00 am', { players: [['Star 2', 'RB']] }, {})] });
+  assert.equal(t.trades[0].graded, false);
+  const { 2022: _, ...missing } = lu;
+  assert.equal(tradeStats(buildHistory(seasons), missing, { 2022: [deal('Sep 20, 9:00 am', { players: [['Star 2', 'RB']] }, { players: [['Star 1', 'RB']] })] }).trades[0].graded, false);
+});
+
+test('an offseason trade counts from week 1', () => assert.equal(weekOf(2024, 'Apr 10, 9:00 am'), 1));

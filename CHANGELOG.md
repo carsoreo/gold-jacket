@@ -4,9 +4,9 @@ Versions follow [semantic versioning](https://semver.org).
 
 ## Unreleased
 
-- Trades are graded on draft picks and keeper value as well as this season's points. A pick is worth what picks at that spot (early, mid or late in its round) have given in the league's own drafts; a player also counts for each later season someone keeps him. Many trades change grade or winner, and trades of a player for picks are now graded.
+- Trades are graded on draft picks and keeper value as well as this season's points. A pick is worth what picks at that spot have given in the league's own drafts; a player also counts for each later season someone keeps him. Many trades change grade or winner, and trades of a player for picks are now graded.
 - Close trades have no winner: a C on both sides counts as even in the trade records.
-- A pick that has been used shows the player it became, and a new table shows what a pick in each round is worth.
+- Picks in the next draft are early, mid or late by the standings. A pick that has been used shows the player it became. A new table shows what a pick in each round is worth.
 - `data/extra-picks.json` adds traded picks the platform couldn't record, such as Yahoo picks more than a year out.
 - Tables no longer show a needless vertical scrollbar.
 

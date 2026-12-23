@@ -93,8 +93,9 @@ export function toTrades({ rosters, users, transactions }, players) {
       sides: t.roster_ids.map((rid) => ({
         team: rid,
         players: Object.entries(t.adds ?? {}).filter(([, r]) => r === rid).map(([id]) => [playerName(players, id), players[id]?.position ?? null]),
+        // A pick without "(from …)" was the sender's own.
         picks: (t.draft_picks ?? []).filter((d) => d.owner_id === rid)
-          .map((d) => `${d.season} Round ${d.round}${d.roster_id !== rid ? ` (from ${teamName(d.roster_id)})` : ''}`),
+          .map((d) => `${d.season} Round ${d.round}${t.roster_ids.length > 2 || d.roster_id !== (d.previous_owner_id ?? t.roster_ids.find((r) => r !== rid)) ? ` (from ${teamName(d.roster_id)})` : ''}`),
       })),
     }));
 }

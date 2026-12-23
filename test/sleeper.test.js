@@ -50,10 +50,10 @@ test('Sleeper lineups use the league roster slots; defenses go by nickname', () 
 });
 
 test('Sleeper trades list players and picks for each side', () => {
-  const transactions = { 1: [{ type: 'trade', status: 'complete', status_updated: Date.UTC(2027, 9, 1, 16), roster_ids: [1, 2], adds: { 10: 1, 30: 2 }, draft_picks: [{ season: '2028', round: 2, roster_id: 2, owner_id: 1 }] }, { type: 'waiver', status: 'complete' }] };
+  const transactions = { 1: [{ type: 'trade', status: 'complete', status_updated: Date.UTC(2027, 9, 1, 16), roster_ids: [1, 2], adds: { 10: 1, 30: 2 }, draft_picks: [{ season: '2028', round: 2, roster_id: 2, previous_owner_id: 2, owner_id: 1 }, { season: '2028', round: 3, roster_id: 1, previous_owner_id: 2, owner_id: 1 }] }, { type: 'waiver', status: 'complete' }] };
   const [t] = toTrades({ rosters, users, transactions }, players);
   assert.deepEqual(t.sides, [
-    { team: 1, players: [['Bijan Robinson', 'RB']], picks: ['2028 Round 2 (from henry)'] },
+    { team: 1, players: [['Bijan Robinson', 'RB']], picks: ['2028 Round 2', '2028 Round 3 (from Durham)'] }, // henry's own, and his own back
     { team: 2, players: [['Josh Allen', 'QB']], picks: [] },
   ]);
   assert.match(t.date, /^Oct 1, /);
