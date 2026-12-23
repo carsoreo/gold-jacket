@@ -5,16 +5,22 @@ const round2 = (n) => Math.round(n * 100) / 100;
 // Yahoo's draft page for a current season adds the player's team and position ("Jeremiyah Love (Ari - RB)").
 const draftName = (n) => String(n ?? '').replace(/\s*\([A-Za-z]{2,4} - [A-Z,/]+\)\s*$/, '');
 
+const winPct = (r) => (r.wins + r.losses + r.ties ? (r.wins + r.ties / 2) / (r.wins + r.losses + r.ties) : 0); // a tie is half a win
+
 export function buildHistory(rawSeasons, aliases = {}) {
   const who = (m) => aliases[m] ?? m;
   const seasons = rawSeasons.toSorted((a, b) => a.year - b.year).map((s) => {
     const byId = Object.fromEntries(s.teams.map((t) => [t.id, { ...t, manager: who(t.manager) }]));
     const lastWeek = Math.max(0, ...s.weeks.map((w) => w.week));
     const playoffStart = s.playoffStart || lastWeek - 2; // shortcut: assumes 3 playoff weeks when Yahoo's settings didn't say
+    // The season's last scheduled week: one week per playoff round, or later if more weeks are listed.
+    const rounds = s.playoffStart && s.playoffTeams > 1 ? Math.ceil(Math.log2(s.playoffTeams)) : 0;
+    const endWeek = Math.max(lastWeek, rounds ? playoffStart + rounds - 1 : 0);
     let games = s.weeks.flatMap((w) => w.games
       .filter((g) => g[0].points || g[1].points) // unplayed weeks show 0-0
       .map(([a, b]) => ({ year: s.year, week: w.week, playoff: w.week >= playoffStart, a: { ...byId[a.team], points: a.points }, b: { ...byId[b.team], points: b.points } })));
-    const complete = games.some((g) => g.week === lastWeek);
+    // Complete once that week has scores and, when the collector says how far the season is final, it's final too.
+    const complete = games.some((g) => g.week === endWeek) && (s.finalThrough ?? endWeek) >= endWeek;
     // An unfinished season keeps only its final weeks: through finalThrough when the collector recorded it,
     // otherwise everything but the latest week, which may still be in progress.
     if (!complete) games = games.filter((g) => g.week <= (s.finalThrough ?? Math.max(...games.map((x) => x.week)) - 1));
@@ -44,7 +50,7 @@ function managerTable(seasons) {
   }
   return Object.values(m).map((r) => ({
     ...r, pf: round2(r.pf), pa: round2(r.pa),
-    winPct: r.wins + r.losses + r.ties ? (r.wins + r.ties / 2) / (r.wins + r.losses + r.ties) : 0,
+    winPct: winPct(r),
     avgFinish: r.finishes.length ? round2(r.finishes.reduce((a, b) => a + b, 0) / r.finishes.length) : null,
     bestFinish: r.finishes.length ? Math.min(...r.finishes) : null,
   })).toSorted((a, b) => b.titles.length - a.titles.length || b.winPct - a.winPct);
@@ -66,7 +72,7 @@ function recordBook(seasons, top = 10) {
     blowouts: margins.toSorted((a, b) => b.margin - a.margin).slice(0, top),
     closest: margins.filter((m) => m.margin > 0).toSorted((a, b) => a.margin - b.margin).slice(0, top),
     shootouts: margins.map((m) => ({ ...m, total: round2(m.wPts + m.lPts) })).toSorted((a, b) => b.total - a.total).slice(0, top),
-    bestRecords: teamSeasons.filter((t) => t.complete).toSorted((a, b) => b.wins - a.wins || b.pf - a.pf).slice(0, top),
+    bestRecords: teamSeasons.filter((t) => t.complete).toSorted((a, b) => winPct(b) - winPct(a) || b.pf - a.pf).slice(0, top),
     mostPoints: teamSeasons.filter((t) => t.complete).toSorted((a, b) => b.pf - a.pf).slice(0, top),
     winStreaks: streaks(seasons, true).slice(0, top),
     loseStreaks: streaks(seasons, false).slice(0, top),
@@ -104,8 +110,7 @@ export function seasonAwards(s) {
 // (every such game counts, playoffs included), with points scored in those games breaking a tie. Titles count only
 // finished seasons; an exact tie on record and points leaves the season without a winner.
 export function rivalryGroup(history, names) {
-  const pct = (r) => (r.wins + r.losses + r.ties ? (r.wins + r.ties / 2) / (r.wins + r.losses + r.ties) : 0);
-  const order = (a, b) => pct(b) - pct(a) || b.pf - a.pf;
+  const order = (a, b) => winPct(b) - winPct(a) || b.pf - a.pf;
   const blank = (manager) => ({ manager, wins: 0, losses: 0, ties: 0, pf: 0 });
   const allTime = Object.fromEntries(names.map((n) => [n, { ...blank(n), titles: [] }]));
   const seasons = [];
