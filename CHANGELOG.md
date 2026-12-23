@@ -2,7 +2,7 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 2.6.0 (2026-12-23)
 
 - Trades are graded on draft picks and keeper value as well as this season's points. A pick is worth what picks at that spot have given in the league's own drafts; a player also counts for each later season someone keeps him. Many trades change grade or winner, and trades of a player for picks are now graded.
 - Close trades have no winner: a C on both sides counts as even in the trade records.
