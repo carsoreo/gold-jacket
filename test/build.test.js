@@ -110,7 +110,7 @@ test('the page is one file: fonts are inside it, it asks no other server for any
   const { html, files } = build({ 'yahoo-history.json': [season(2025, 3)] });
   assert.deepEqual(files, ['apple-touch-icon.png', 'index.html', 'social-card.png']);
   const faces = [...html.matchAll(/@font-face \{[^}]*url\(data:font\/woff2;base64,([A-Za-z0-9+/=]+)\)/g)];
-  assert.equal(faces.length, 4);
+  assert.equal(faces.length, 5);
   for (const [, b64] of faces) assert.equal(Buffer.from(b64, 'base64').subarray(0, 4).toString(), 'wOF2');
   assert.doesNotMatch(html, /<!--HEAD-->|\/\*FONTS\*\/|SCRIPT_HASH/);
   assert.doesNotMatch(html.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, ''), /https?:\/\//);

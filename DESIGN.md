@@ -138,7 +138,7 @@ A field palette: two greens for ground, chalk for ink, one flag yellow.
 **The Stencil Numeral Rule.** Ranks in record lists are stencil yard numbers (26px, soft chalk), never plain digits or "01/02".
 
 ### Font files
-The four fonts are Latin-subset woff2 files in `site/fonts/` (SIL Open Font License, texts beside them). The build puts them into the page, so it asks no other server for anything. The page draws once they are ready, which keeps the layout from shifting.
+The fonts are Latin-subset woff2 files, one per weight, in `site/fonts/` (SIL Open Font License, texts beside them). The build puts them into the page, so it asks no other server for anything. The page draws once they are ready, which keeps the layout from shifting.
 
 ## Layout
 

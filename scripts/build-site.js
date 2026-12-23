@@ -106,7 +106,7 @@ const masthead = `<h1 style="--longest: ${longest}">${attr(league)}</h1><p><b>Ha
 
 // Fonts go into the page itself, so it stays one file and asks no other server for anything.
 const site = new URL('../site/', import.meta.url);
-const fonts = [['Saira Stencil One', 400, 'saira-stencil-one-400'], ['Saira Condensed', 600, 'saira-condensed-600'], ['Saira Condensed', 800, 'saira-condensed-800'], ['Source Sans 3', '200 900', 'source-sans-3-variable']]
+const fonts = [['Saira Stencil One', 400, 'saira-stencil-one-400'], ['Saira Condensed', 600, 'saira-condensed-600'], ['Saira Condensed', 800, 'saira-condensed-800'], ['Source Sans 3', 400, 'source-sans-3-400'], ['Source Sans 3', 700, 'source-sans-3-700']]
   .map(([family, weight, file]) => `@font-face { font-family: '${family}'; font-weight: ${weight}; font-display: block; src: url(data:font/woff2;base64,${fs.readFileSync(new URL(`fonts/${file}.woff2`, site), 'base64')}) format('woff2'); }`).join('\n  ');
 
 // Replacements are functions because names in the data may hold "$&" and the like, which a plain string would expand.

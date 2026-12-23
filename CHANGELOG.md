@@ -2,7 +2,7 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 2.4.0 (2026-12-23)
 
 - Every view has its own link: a season, a season's trades, a head-to-head pair, a draft, one manager's draft, or a single record list. Copy link buttons sit beside them, and old links like `#rivals` still work.
 - Back and Forward step through tabs and choices, and return to where you were on the page.
@@ -17,6 +17,12 @@ Versions follow [semantic versioning](https://semver.org).
 - New animations: chalk lines paint in, numbers count up, rows glide when a table is sorted, tabs slide the way you move. Reduced motion turns the movement off.
 - Keyboard and screen readers: arrow keys move between tabs, there is a skip link, and sort changes are announced.
 - The footer says which week the data runs through, and the luck note uses the league's own number of teams.
+- **Corrected numbers:**
+  - Trade and waiver points no longer count weeks when the team had no game, such as a playoff bye. A few trades change winner.
+  - A pickup's points stop when the team drops or trades the player away. Before, a later return by trade was credited to the old pickup.
+  - Manager efficiency finds the true best lineup when a player fits two slots.
+  - Best regular seasons rank by win percentage, so a 10-3 season is above a 10-4 one.
+  - A season is only finished once its last playoff week is final. Before, rebuilding during the championship game could crown a champion early.
 - The page loads faster and nothing moves while it loads: each tab is drawn when first opened.
 
 ## 2.3.0 (2026-12-10)
