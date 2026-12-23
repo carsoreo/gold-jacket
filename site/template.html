@@ -741,12 +741,12 @@ draw.players = () => {
 // ---- Trades (only when the trade history was collected)
 const T = D.trades;
 draw.trades = () => {
-  // Values are estimates, so whole numbers. A pick reads "Early 3rd (from Team) 21", with who it became once drafted.
+  // Values are estimates, so whole numbers. A pick reads "2027 early 3rd (from Team) 21", with who it became once drafted.
   const whole = (n) => String(Math.round(n)), signedWhole = (n) => signed(Math.round(n), whole(n));
   const pickName = (k) => {
     const m = /^(?:(\d{4}) )?Round (\d+)(.*)$/.exec(k.label);
     if (m && k.spot) return `${k.spot}</b>${esc(m[3])}`; // used: its place in the draft, like 1.03
-    return m ? `${m[1] ? m[1] + ' ' : ''}${k.third ? `${m[1] ? k.third : k.third[0].toUpperCase() + k.third.slice(1)} ` : ''}${ord(Number(m[2]))}</b>${esc(m[3])}` : `${esc(k.label)}</b>`;
+    return m ? `${k.year} ${k.third ? `${k.third} ` : ''}${ord(Number(m[2]))}</b>${esc(m[3])}` : `${esc(k.label)}</b>`;
   };
   const player = (p) => `<b>${esc(p.name)}</b>&nbsp;${whole(p.value)}${p.later >= 5 ? ` <span class="dim">(${whole(p.later)} as a keeper)</span>` : ''}`;
   const pick = (k) => `<b>${pickName(k)}${k.became ? ` →\u00a0${esc(k.became)}` : ''}${k.value == null ? '' : `&nbsp;${whole(k.value)}`}`;

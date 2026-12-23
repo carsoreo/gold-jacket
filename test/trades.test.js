@@ -102,6 +102,7 @@ test('a pick for a draft still to come follows the standings, and one further ou
   const { seasons, lineups: lu } = league([2020, 2021, 2022, 2023]);
   const t = tradeStats(buildHistory(seasons), lu, { 2023: [deal('Sep 20, 9:00 am', { players: [['Star 2', 'RB']], picks: ['Round 1 (from Ann FC)', 'Round 1 (from Di FC)', '2025 Round 1 (from Di FC)'] }, { players: [['Star 1', 'RB']] })] });
   assert.deepEqual(picksOf(t).map((p) => p.third), ['early', 'late', null]); // Ann finished last, Di first
+  assert.deepEqual(picksOf(t).map((p) => p.year), [2024, 2024, 2025]);
   const [early, late, far] = picksOf(t).map((p) => p.value);
   assert.ok(early > far && far > late);
 });
