@@ -2,6 +2,8 @@
 
 [![test](https://github.com/carsoreo/gold-jacket/actions/workflows/test.yml/badge.svg)](https://github.com/carsoreo/gold-jacket/actions/workflows/test.yml)
 
+![Hall of Fame, painted on a football field](site/images/social-card.png)
+
 A one-page Hall of Fame for your fantasy football league. It works with **Sleeper**, **Yahoo**, or both, for leagues that switched platforms.
 
 Example: https://theboysff.duckdns.org
@@ -67,7 +69,9 @@ The league ID is the number in your league's URL: `sleeper.com/leagues/<league i
 
 ### Yahoo
 
-If you already have a Yahoo API app (Yahoo no longer approves new ones), collect with the API:
+Yahoo only gives fantasy data to approved apps. You can [apply for access](https://sports.yahoo.com/developer/access/), or skip the API and use the [browser scripts](#without-api-access) below.
+
+#### With API access
 
 ```bash
 npm run yahoo -- --check 2026   # writes nothing: shows what would change
@@ -76,12 +80,16 @@ npm run yahoo -- 2024 2025      # or name seasons
 ```
 
 1. **List your seasons** in `SEASONS` at the top of [`scripts/yahoo.js`](scripts/yahoo.js) (see step 1 below for the league numbers).
-2. **Set the keys** in the environment: `YAHOO_CLIENT_ID`, `YAHOO_CLIENT_SECRET` and `YAHOO_REFRESH_TOKEN` (for example with `node --env-file=<your .env> scripts/yahoo.js`).
+2. **Set the keys** in the environment: `YAHOO_CLIENT_ID`, `YAHOO_CLIENT_SECRET` and `YAHOO_REFRESH_TOKEN` (for example with `node --env-file=<your .env> scripts/yahoo.js`). The refresh token comes from signing in to your app once; [move-the-chains](https://github.com/carsoreo/move-the-chains#yahoo-leagues) has a script for that.
 3. **Run it.** It reads standings, scores, drafts, weekly lineups, trades, and adds and drops, only for weeks that are final, and replaces those seasons in `data/yahoo-history.json`, `yahoo-lineups.json`, `yahoo-trades.json` and `yahoo-moves.json`. Other seasons stay as they were. A season takes a few minutes, since it pauses between requests.
 
-`--check` also lists every team-week whose starters don't add up to the team's score. Managers and keeper marks already saved are kept, because the API has no keeper flag.
+A season that looks wrong isn't saved, and the script lists why: less than you already have (teams, games, picks, trades, final weeks), missing scores or standings, or starters that don't add up to the team's score. If it's right after all, say because the commissioner changed a score by hand, add `--force` once.
 
-Without API access, these scripts read your league's pages in your browser instead:
+Managers and keeper marks already saved are kept, because the API has no keeper flag.
+
+#### Without API access
+
+These scripts read your league's pages in your browser instead:
 
 | Script | What it collects | Time |
 |---|---|---|
@@ -203,7 +211,53 @@ yourname.duckdns.org {
 
 To rebuild there: `git pull && SITE_OUT=/srv/hall-of-fame npm run site`.
 
-To refresh it every week without touching it, [`scripts/refresh.sh`](scripts/refresh.sh) pulls the code, collects the newest Yahoo season through the API and rebuilds. Its first lines show the cron entry. If Yahoo's data looks wrong or a step fails, it stops with an error and the page stays as it was.
+### Weekly refresh
+
+With Yahoo API keys, the server can keep the page current by itself. [`scripts/refresh.sh`](scripts/refresh.sh) pulls the code, copies the Yahoo files to `data/backup/<date>/`, collects the newest season and rebuilds. If a step fails or the data looks wrong, it stops with an error and the page stays as it was.
+
+Run it once by hand to check your setup:
+
+```bash
+ENV_FILE=/home/me/.env SITE_OUT=/srv/hall-of-fame scripts/refresh.sh
+```
+
+Then schedule it for Tuesday mornings, once Yahoo has closed the week. With cron, whose times are in the server's time zone:
+
+```
+40 10 * * 2 ENV_FILE=/home/me/.env SITE_OUT=/srv/hall-of-fame /home/me/gold-jacket/scripts/refresh.sh >> /home/me/hof-refresh.log 2>&1
+```
+
+Or with systemd, which can try again after a failure and catches up if the server was off. Save these in `/etc/systemd/system/`, then run `sudo systemctl enable --now hof-refresh.timer`:
+
+```ini
+# hof-refresh.service
+[Unit]
+Description=Refresh the Hall of Fame site
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=6h
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+User=me
+Environment=ENV_FILE=/home/me/.env SITE_OUT=/srv/hall-of-fame
+ExecStart=/home/me/gold-jacket/scripts/refresh.sh
+Restart=on-failure
+RestartSec=45min
+```
+
+```ini
+# hof-refresh.timer
+[Timer]
+OnCalendar=Tue 10:40 America/New_York
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+`journalctl -u hof-refresh` shows how each run went.
 
 ## Development
 
@@ -218,9 +272,13 @@ npm test
 | `src/history.js` | Standings, records, awards and head-to-head from season results |
 | `src/players.js` | Player stats, keepers and draft grades from weekly lineups |
 | `src/trades.js` | Trade winners and trade records |
+| `src/waivers.js` | Pickups, drops and waiver records |
+| `src/managers.js` | The luck index and manager efficiency |
 | `scripts/bracket.js` | The playoff bracket of a finished season |
 | `src/sources.js` | Which platform each season comes from, and `keepers.json` fixes |
 | `src/sleeper.js` | Converts Sleeper's API responses to the shared season format |
+| `src/sleeper-players.js` | Sleeper's player list, downloaded once a week |
+| `src/yahoo-api.js` | Reads a season through Yahoo's API, and checks it before it's saved |
 | `scripts/` | The build, the Sleeper and Yahoo API collectors, and the Yahoo browser collectors |
 | `site/template.html` | The page: markup, styles and script in one file; the build adds the data, fonts and head tags |
 | `site/fonts/` | The page's fonts, with their licenses |
