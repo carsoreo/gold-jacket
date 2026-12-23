@@ -2,6 +2,14 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+- Trades are graded on draft picks and keeper value as well as this season's points. A pick is worth what picks at that spot (early, mid or late in its round) have given in the league's own drafts; a player also counts for each later season someone keeps him. Many trades change grade or winner, and trades of a player for picks are now graded.
+- Close trades have no winner: a C on both sides counts as even in the trade records.
+- A pick that has been used shows the player it became, and a new table shows what a pick in each round is worth.
+- `data/extra-picks.json` adds traded picks the platform couldn't record, such as Yahoo picks more than a year out.
+- Tables no longer show a needless vertical scrollbar.
+
 ## 2.5.0 (2026-12-23)
 
 - `npm run yahoo` doesn't save a season that looks wrong: less than is already saved (teams, games, picks, trades, moves, final weeks), a final week without scores, incomplete standings, or starters that don't add up to the score. It lists what is off and exits with an error; `--force` saves anyway.

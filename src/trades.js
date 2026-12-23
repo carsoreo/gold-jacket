@@ -1,9 +1,13 @@
 // Trade history for the Hall of Fame site.
 // trades = { [year]: [{ date, sides: [{ team, players: [[name, pos]], picks: ['Round 4 (from X)'] }] }] }
-// Each side lists what that team received. A trade is judged by the points its players scored in the
-// receiving team's starting lineup for the rest of that season (weeks it had no game don't count); draft picks are listed but not scored.
-// Each side of a scored trade gets a letter grade for how far ahead or behind it came out, against the league's usual gap.
-import { lineupRows, gradeFor } from './players.js';
+// Each side lists what that team received. A trade is judged by what each side's players and picks are worth (see
+// values.js): a player's points for the rest of the season and as a keeper after it, a pick's usual return. What a
+// player gives counts wherever he plays, so trading him on doesn't take it away from the side that got him.
+// Trades of only picks are listed but not graded: they often settle a deal the platform couldn't record.
+// With too few drafts to value picks, only trades with players on both sides are graded, on the players alone.
+// Each side of a graded trade gets a letter for how far ahead or behind it came out, against the league's usual gap.
+import { lineupRows, positionOf, gradeFor } from './players.js';
+import { assetValues } from './values.js';
 
 const round2 = (n) => Math.round(n * 100) / 100;
 const clean = (n) => n.replace(/[\uE000-\uF8FF]/g, '').replace(/\s+/g, ' ').trim();
@@ -20,53 +24,82 @@ export function weekOf(season, date) {
   return Math.max(1, Math.floor((day - week1Tuesday) / (7 * 864e5)) + 1);
 }
 
-export function tradeStats(history, lineups, trades, top = 10) {
+// Picks a platform can't record (Yahoo only trades the next draft's), from data/extra-picks.json:
+// { "2026": [{ date: "Oct 16", picks: { "Ann": ["2028 Round 2"], "Bob": ["2028 Round 9"] } }] }, each manager with what
+// he received. Adds them to the trade of that day between exactly those managers; returns the entries it couldn't place.
+export function addExtraPicks(history, trades, extra = {}) {
+  const missed = [];
+  for (const [year, list] of Object.entries(extra)) {
+    const managerOf = Object.fromEntries((history.seasons.find((s) => s.year === Number(year))?.teams ?? []).map((t) => [t.id, t.manager]));
+    for (const e of list) {
+      const names = Object.keys(e.picks).toSorted().join('|');
+      const found = (trades[year] ?? []).filter((t) => t.date.startsWith(`${e.date},`) && t.sides.map((x) => managerOf[x.team]).toSorted().join('|') === names);
+      if (found.length !== 1) { missed.push(`${year} ${e.date}`); continue; }
+      for (const side of found[0].sides) side.picks = [...side.picks, ...e.picks[managerOf[side.team]]];
+    }
+  }
+  return missed;
+}
+
+export function tradeStats(history, lineups, trades, { top = 10, positions = {} } = {}) {
   if (!Object.keys(trades ?? {}).length) return null;
   const rows = lineupRows(history, lineups);
   const byKey = Object.groupBy(rows, (r) => `${r.year}|${r.team}|${r.name}`);
+  const worth = assetValues(history, rows, positionOf(rows, positions));
   const list = [];
   for (const s of history.seasons) {
     const byId = Object.fromEntries(s.teams.map((t) => [t.id, t]));
+    const byName = Object.fromEntries(s.teams.map((t) => [clean(t.name), t.manager]));
     for (const t of trades[s.year] ?? []) {
       // The trade week: the first week, from the week of the trade date on, that a traded player shows up on his
       // new team. Starting from the date matters when a player had been on that team before (a trade back).
       const from = weekOf(s.year, t.date);
       const firsts = t.sides.flatMap((side) => side.players.map(([n]) => Math.min(...(byKey[`${s.year}|${side.team}|${clean(n)}`] ?? []).map((r) => r.week).filter((w) => w >= from))));
       const week = Math.min(...firsts.filter(Number.isFinite), Infinity);
-      const sides = t.sides.map((side) => ({
-        manager: byId[side.team]?.manager ?? '?',
-        players: side.players.map(([n, pos]) => {
-          const after = (byKey[`${s.year}|${side.team}|${clean(n)}`] ?? []).filter((r) => r.week >= week && r.started && r.played);
-          return { name: clean(n), pos, points: round2(after.reduce((a, r) => a + r.points, 0)) };
-        }),
-        picks: side.picks,
-      })).map((side) => ({ ...side, points: round2(side.players.reduce((a, p) => a + p.points, 0)) }));
-      const scored = Number.isFinite(week) && sides.length === 2 && sides.every((x) => x.players.length);
-      const [a, b] = sides;
-      const winner = scored && a.points !== b.points ? (a.points > b.points ? 0 : 1) : null;
-      list.push({ year: s.year, date: t.date, week: Number.isFinite(week) ? week : null, sides, winner, margin: winner == null ? null : round2(Math.abs(a.points - b.points)) });
+      const sides = t.sides.map((side, i) => {
+        const sender = byId[t.sides[1 - i]?.team]?.manager;
+        const players = side.players.map(([n, pos]) => {
+          const v = worth.player(s.year, n, Number.isFinite(week) ? week : from);
+          return { name: clean(n), pos, now: round2(v.now), later: round2(v.later), value: round2(v.now + v.later) };
+        });
+        // "Round 4 (from X)" is the next draft's; a year in front ("2028 Round 4") says otherwise.
+        const picks = side.picks.map((label) => {
+          const m = /^(?:(\d{4}) )?Round (\d+)(?: \(from (.*)\))?$/.exec(label);
+          const v = m && worth.pick(Number(m[1] ?? s.year + 1), Number(m[2]), m[3] ? byName[clean(m[3])] : sender);
+          return { label, third: v?.third ?? null, became: v?.became ?? null, value: v ? round2(v.value) : null };
+        });
+        return { manager: byId[side.team]?.manager ?? '?', players, picks, value: round2([...players, ...picks].reduce((a, x) => a + (x.value ?? 0), 0)) };
+      });
+      const graded = sides.length === 2 && (worth.table ? sides.some((x) => x.players.length) : Number.isFinite(week) && sides.every((x) => x.players.length));
+      list.push({ year: s.year, date: t.date, week: Number.isFinite(week) ? week : null, sides, graded, winner: null, margin: null });
     }
   }
 
-  // Grades: a side's points gained over the other side, measured in the league's typical gap (the nets average zero).
-  const scored = list.filter((t) => t.week != null && t.sides.length === 2 && t.sides.every((x) => x.players.length));
-  const sd = Math.sqrt(scored.reduce((a, t) => a + (t.sides[0].points - t.sides[1].points) ** 2, 0) / (scored.length || 1)) || 1;
-  for (const t of scored) t.sides.forEach((side, i) => { side.grade = gradeFor((side.points - t.sides[1 - i].points) / sd); });
+  // Grades: a side's value over the other side's, against the average gap in this league's trades: a full gap ahead is
+  // an A. (Not the standard deviation: a few stars kept for years would stretch it until most trades were a C.) Too
+  // close for a better grade than C means nobody won it.
+  const scored = list.filter((t) => t.graded);
+  const usual = scored.reduce((a, t) => a + Math.abs(t.sides[0].value - t.sides[1].value), 0) / (scored.length || 1) || 1;
+  for (const t of scored) {
+    const gap = t.sides[0].value - t.sides[1].value;
+    t.sides.forEach((side, i) => { side.grade = gradeFor((i ? -gap : gap) / usual); });
+    if (t.sides[0].grade !== 'C') { t.winner = gap > 0 ? 0 : 1; t.margin = round2(Math.abs(gap)); }
+  }
 
-  // Per manager: trades made, record in scored trades, net points gained and a grade for his average trade.
+  // Per manager: trades made, record in graded trades, net value gained and a grade for his average trade.
   const managers = {};
   for (const t of list) t.sides.forEach((side, i) => {
-    const m = (managers[side.manager] ??= { manager: side.manager, trades: 0, wins: 0, losses: 0, net: 0 });
+    const m = (managers[side.manager] ??= { manager: side.manager, trades: 0, wins: 0, losses: 0, even: 0, net: 0 });
     m.trades++;
-    if (side.grade) m.scored = (m.scored ?? 0) + 1;
-    if (t.winner == null) return;
-    if (t.winner === i) m.wins++; else m.losses++;
-    m.net = round2(m.net + side.points - t.sides[1 - i].points);
+    if (!t.graded) return;
+    m.scored = (m.scored ?? 0) + 1;
+    if (t.winner == null) m.even++; else if (t.winner === i) m.wins++; else m.losses++;
+    m.net = round2(m.net + side.value - t.sides[1 - i].value);
   });
   const partners = Object.entries(Object.groupBy(list.filter((t) => t.sides.length === 2), (t) => t.sides.map((x) => x.manager).toSorted().join(' & ')))
     .map(([pair, ts]) => ({ pair, trades: ts.length })).toSorted((a, b) => b.trades - a.trades).slice(0, 5);
 
-  // Managers are graded against each other: points gained per scored trade, set against the league's average and spread.
+  // Managers are graded against each other: value gained per graded trade, set against the league's average and spread.
   const avgs = Object.values(managers).filter((m) => m.scored).map((m) => m.net / m.scored);
   const mean = avgs.reduce((x, y) => x + y, 0) / (avgs.length || 1);
   const spread = Math.sqrt(avgs.reduce((x, y) => x + (y - mean) ** 2, 0) / (avgs.length || 1)) || 1;
@@ -75,5 +108,7 @@ export function tradeStats(history, lineups, trades, top = 10) {
     lopsided: list.filter((t) => t.winner != null).toSorted((a, b) => b.margin - a.margin).slice(0, top),
     managers: Object.values(managers).map(({ scored: n, ...m }) => ({ ...m, grade: n ? gradeFor((m.net / n - mean) / spread) : null })).toSorted((a, b) => b.net - a.net),
     partners,
+    keepers: worth.keeperLeague,
+    pickValues: worth.table?.map((r) => r.map(Math.round)) ?? null, // by round: early, mid, late
   };
 }

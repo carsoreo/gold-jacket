@@ -92,7 +92,7 @@
   /* Tables: one size, rank carried by weight, case and the flag */
   .scroll { position: relative; margin: 0 calc(var(--gutter) * -1); }
   .scroll > .more { width: 32px; height: 44px; background-position: 60% center; }
-  .wrap { overflow-x: auto; padding: 0 var(--gutter); scrollbar-width: thin; scrollbar-color: var(--chalk-3) transparent; }
+  .wrap { overflow-x: auto; overflow-y: hidden; padding: 0 var(--gutter); scrollbar-width: thin; scrollbar-color: var(--chalk-3) transparent; }
   .wrap:focus-visible { outline-offset: -2px; }
   table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; } /* not collapse: pinned cells would cover the row lines */
   /* Whole-pixel line heights: on a fractional row a pinned cell's line lands a pixel off its neighbours' */
@@ -219,7 +219,10 @@
   .deals .side p { margin: 0; text-wrap: pretty; overflow-wrap: anywhere; }
   .deals .nm { display: flex; align-items: baseline; gap: 8px; }
   .deals .side.won .nm { color: var(--chalk); font-weight: 700; }
+  .deals .got { list-style: none; margin: 0; padding: 0; }
+  .deals .got li { display: block; padding: 0; border: 0; text-wrap: pretty; overflow-wrap: anywhere; }
   .deals .side .got b { font-weight: 400; color: var(--chalk); }
+  .deals .total { margin-left: auto; font-variant-numeric: tabular-nums; }
   @media (max-width: 699px) { .deals li { grid-template-columns: 1fr 1fr; gap: 4px 20px; } .deals time { grid-column: 1 / -1; font-size: 13px; } }
   @media (min-width: 900px) { .beside { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 0 56px; align-items: start; } }
 
@@ -738,17 +741,30 @@ draw.players = () => {
 // ---- Trades (only when the trade history was collected)
 const T = D.trades;
 draw.trades = () => {
-  const got = (x) => [...x.players.map((p) => `<b>${esc(p.name)}</b>${p.points ? ` ${pts(p.points)}` : ''}`), ...x.picks.map((k) => esc(k).replace(/^Round (?=\d)/, 'Round\u00a0'))].join(', ') || 'Nothing listed';
+  // Values are estimates, so whole numbers. A pick reads "Early 3rd (from Team) 21", with who it became once drafted.
+  const whole = (n) => String(Math.round(n)), signedWhole = (n) => signed(Math.round(n), whole(n));
+  const pickName = (k) => {
+    const m = /^(?:(\d{4}) )?Round (\d+)(.*)$/.exec(k.label);
+    return m ? `${m[1] ? m[1] + ' ' : ''}${k.third ? `${m[1] ? k.third : k.third[0].toUpperCase() + k.third.slice(1)} ` : ''}${ord(Number(m[2]))}</b>${esc(m[3])}` : `${esc(k.label)}</b>`;
+  };
+  const player = (p) => `<b>${esc(p.name)}</b>&nbsp;${whole(p.value)}${p.later >= 5 ? ` <span class="dim">(${whole(p.later)} as a keeper)</span>` : ''}`;
+  const pick = (k) => `<b>${pickName(k)}${k.value == null ? '' : `&nbsp;${whole(k.value)}`}${k.became ? ` <span class="dim">→\u00a0${esc(k.became)}</span>` : ''}`;
+  const got = (x) => [...x.players.map(player), ...x.picks.map(pick)].map((g) => `<li>${g}</li>`).join('') || '<li>Nothing listed</li>';
   const grade = (g) => g ? `<span class="grade"><span class="sr">Grade </span>${g}</span>` : '';
-  const deal = (t) => `<li><time>${esc(t.date)}</time>${t.sides.map((x, i) => `<div class="side${t.winner === i ? ' won' : ''}"><p class="nm">${esc(x.manager)}${grade(x.grade)}</p><p class="got">${got(x)}</p></div>`).join('')}</li>`;
-  const tradeYears = [...new Set(T.trades.map((t) => t.year))], names = (x) => x.players.map((p) => esc(p.name)).join(', ');
-  $('#p-trades').innerHTML = `<h2>Trades</h2><p class="note">A trade's winner is the side whose new players scored more in its starting lineup for the rest of that season. Draft picks are listed but not scored. Each side gets a letter grade for how far ahead or behind it came out, measured against the usual gap in this league's trades: a close trade is a C for both.</p>
-  ${list('Most lopsided trades', T.lopsided.map((t) => { const w = t.sides[t.winner], l = t.sides[1 - t.winner]; return ['+' + pts(t.margin), `${esc(w.manager)} <span class="dim">over ${esc(l.manager)}</span>`, `${t.year} · ${names(w)} for ${names(l)}`]; }), 'Points gained over the other side.', 'pair')}
-  <div class="beside"><div><h2>Trade records</h2><p class="note">Record in trades where both sides got players, and net points gained from them. The grade is for points gained per trade, against the other managers.</p>
-  ${table([['Manager'], ['Grade', 'r'], ['Trades', 'r'], ['Record', 'r'], ['Net pts', 'r']], T.managers.map((m, i) => `<tr><td class="name">${esc(m.manager)}</td><td class="r grade" data-v="${m.grade ? 'FDCBA'.indexOf(m.grade) : ''}">${m.grade ?? none}</td><td class="r">${m.trades}</td><td class="r" data-v="${m.wins - m.losses}">${rec(m.wins, m.losses)}</td><td class="r">${flagFirst(i, signedPts(m.net))}</td></tr>`), '', [4, 'descending'])}</div>
-  <div><h2>Favorite trade partners</h2>
+  const deal = (t) => `<li><time>${esc(t.date)}</time>${t.sides.map((x, i) => `<div class="side${t.winner === i ? ' won' : ''}"><p class="nm">${esc(x.manager)}${grade(x.grade)}${t.graded ? `<span class="total"><span class="sr">Total value </span>${whole(x.value)}</span>` : ''}</p><ul class="got">${got(x)}</ul></div>`).join('')}</li>`;
+  const tradeYears = [...new Set(T.trades.map((t) => t.year))], 
+    names = (x) => x.players.map((p) => esc(p.name)).join(', ') || plural(x.picks.length, 'pick'), plus = (x) => names(x) + (x.players.length && x.picks.length ? ` and ${x.picks.length === 1 ? 'a pick' : `${x.picks.length} picks`}` : '');
+  const PV = T.pickValues, last = PV ? PV.findLastIndex((r, i) => i && r.join() !== PV[i - 1].join()) : 0; // the rounds after `last` are all worth the same
+  $('#p-trades').innerHTML = `<h2>Trades</h2><p class="note">${PV
+    ? `Each side is graded on what it got: players and draft picks, in points above what a free agent would have scored. A player counts for the rest of that season${T.keepers ? ', then for every season someone keeps him, above what an ordinary keeper gives. Seasons still to come are an estimate' : ''}. A pick counts for what picks at that spot have been worth here, whoever it turned into. An A means winning by more than the usual gap; a C on both sides means nobody won. Trades of only picks aren't graded.`
+    : "Each side is graded on the points its new players scored above what a free agent would have, for the rest of that season. Draft picks aren't counted: there aren't enough drafts yet to say what one is worth."}</p>
+  ${list('Most lopsided trades', T.lopsided.map((t) => { const w = t.sides[t.winner], l = t.sides[1 - t.winner]; return ['+' + whole(t.margin), `${esc(w.manager)} <span class="dim">over ${esc(l.manager)}</span>`, `${t.year} · ${plus(w)} for ${plus(l)}`]; }), 'Value gained over the other side.', 'pair')}
+  <div class="beside"><div><h2>Trade records</h2><p class="note">Graded trades won, lost and even, and the value gained or lost in them. The grade is for value gained per trade, against the other managers.</p>
+  ${table([['Manager'], ['Grade', 'r'], ['Trades', 'r'], ['Record', 'r'], ['Net', 'r']], T.managers.map((m, i) => `<tr><td class="name">${esc(m.manager)}</td><td class="r grade" data-v="${m.grade ? 'FDCBA'.indexOf(m.grade) : ''}">${m.grade ?? none}</td><td class="r">${m.trades}</td><td class="r" data-v="${m.wins - m.losses}">${rec(m.wins, m.losses, m.even)}</td><td class="r" data-v="${m.net}">${flagFirst(i, signedWhole(m.net))}</td></tr>`), '', [4, 'descending'])}</div>
+  <div>${PV ? `<h2>What a pick is worth</h2><p class="note">From every pick made in this league${T.keepers ? ' since keepers began. The best players are kept, so round 1 starts well down the list' : ''}. The first and last few picks of a round count as early and late.</p>
+  ${table([['Round'], ['Early', 'r'], ['Mid', 'r'], ['Late', 'r']], PV.slice(0, last + 1).map((r, i) => `<tr><td class="name">${ord(i + 1)}${i === last && last < PV.length - 1 ? ' and later' : ''}</td>${r.map((v) => `<td class="r">${v}</td>`).join('')}</tr>`))}` : ''}<h2>Favorite trade partners</h2>
   ${table([['Managers'], ['Trades', 'r']], T.partners.map((p) => `<tr><td class="name">${esc(p.pair)}</td><td class="r">${p.trades}</td></tr>`))}</div></div>
-  <div class="picker" id="every-trade"><h2>Every trade</h2><select id="ty" aria-label="Trade season">${options(tradeYears)}</select>${copyButton()}</div><p class="note">What each side got, and the points it scored there. Winner in bold.</p><div id="tradelist"></div>`;
+  <div class="picker" id="every-trade"><h2>Every trade</h2><select id="ty" aria-label="Trade season">${options(tradeYears)}</select>${copyButton()}</div><p class="note">What each side got and what it's worth. A pick already used shows the player it became. Winner in bold.</p><div id="tradelist"></div>`;
   let tradesShown;
   $('#ty').onchange = (e) => go('trades', [e.target.value], { from: 'ty' });
   views.trades = {

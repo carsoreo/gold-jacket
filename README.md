@@ -15,7 +15,7 @@ Example: https://theboysff.duckdns.org
 - **Record Book:** highest and lowest scores, blowouts, closest games, streaks.
 - **Managers:** a luck index (wins against what the scores deserved) and manager efficiency (how close each lineup came to the best one available).
 - **Players:** best player games, each manager's top players, best and worst draft picks, best drafters.
-- **Trades:** most lopsided trades, trade records and grades, every trade.
+- **Trades:** every trade graded on the players and draft picks each side got ([how](#how-trades-are-graded)), the most lopsided ones, trade records, and what a pick in each round is worth.
 - **Waivers:** best pickups, worst drops and each manager's waiver record (Yahoo API only).
 - **Rivalries:** head-to-head records between any two managers, and optional rivalry groups.
 - **Drafts:** every draft board with grades, or one manager's draft pick by pick.
@@ -152,6 +152,7 @@ Anyone left out shows up as a separate manager. The same file also merges a nick
 | `data/league.json` | `rivalryGroups` | Groups of managers ranked against each other on the Rivalries tab ([details](#rivalry-groups)) |
 | `data/managers.json` | | Merges names across platforms and seasons |
 | `data/keepers.json` | | Keepers the platform missed, by year ([details](#fixing-keepers)) |
+| `data/extra-picks.json` | | Traded picks the platform couldn't record ([details](#picks-the-platform-cant-record)) |
 | Environment | `SITE_OUT` | Folder to write the page to (default `data/site`) |
 | Environment | `LEAGUE_NAME` | League name, overriding `league.json` |
 | Environment | `SITE_URL` | The site's address, overriding `url` in `league.json` |
@@ -177,6 +178,26 @@ A group of two or more managers ranked against each other, set in `data/league.j
 ```
 
 Each season goes to the best record in the games the group played against each other, and points scored in those games break a tie. Every game between them counts, playoffs and consolation games included. The Rivalries tab shows each season's winner with everyone's record and points, and all-time titles. Without `rivalryGroups` nothing extra appears, and a group naming a manager the site doesn't know is skipped with a warning.
+
+ How trades are graded
+
+Everything is counted in points above what a free agent at that position would have scored, so a pick can be weighed against a player.
+
+- **A player** counts for the rest of the season he was traded in. In a keeper league he also counts for each season after it that someone keeps him, above what an ordinary keeper gives, since he takes up a keeper spot. Seasons still to come are estimated from how players that good have held up in your league.
+- **A pick** counts for what picks at that spot have been worth in your own drafts: a smooth curve through every pick made, not the one player it became. Used picks go by the spot they really had. Picks in the next draft count as early, mid or late by the standings, and picks further out as mid.
+- **Grades** compare the gap between the two sides with the average gap in your league's trades. An A is more than a full gap ahead, and a C on both sides is a trade nobody won. Trades of only picks are listed but not graded.
+
+Picks are valued once 100 have been made in finished seasons (only drafts with keepers, in a keeper league). Before that, trades with players on both sides are graded on the players alone.
+
+ Picks the platform can't record
+
+Yahoo only trades picks for the next draft. If a deal also had later picks, add them by year in `data/extra-picks.json`, each manager with what they received:
+
+```json
+{ "2026": [{ "date": "Oct 16", "picks": { "Ann": ["2028 Round 2"], "Bob": ["2028 Round 9", "2029 Round 10"] } }] }
+```
+
+They're added to the trade between those managers on that date. The build warns when it can't find exactly one.
 
 ### Fixing keepers
 
@@ -271,7 +292,8 @@ npm test
 |---|---|
 | `src/history.js` | Standings, records, awards and head-to-head from season results |
 | `src/players.js` | Player stats, keepers and draft grades from weekly lineups |
-| `src/trades.js` | Trade winners and trade records |
+| `src/trades.js` | Trade winners, grades and trade records |
+| `src/values.js` | What players, keepers and draft picks are worth |
 | `src/waivers.js` | Pickups, drops and waiver records |
 | `src/managers.js` | The luck index and manager efficiency |
 | `scripts/bracket.js` | The playoff bracket of a finished season |

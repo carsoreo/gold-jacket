@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import { buildHistory, headToHead, rivalryGroup } from '../src/history.js';
 import { bracket } from './bracket.js';
 import { playerStats, nameOnly } from '../src/players.js';
-import { tradeStats } from '../src/trades.js';
+import { tradeStats, addExtraPicks } from '../src/trades.js';
 import { waiverStats } from '../src/waivers.js';
 import { luckIndex, lineupAccuracy } from '../src/managers.js';
 import { sleeperPlayers } from '../src/sleeper-players.js';
@@ -39,7 +39,8 @@ for (const p of Object.values(sleeperList)) {
   if (n) positions[nameOnly(n)] ??= p.position;
 }
 const players = playerStats(h, lineups, 10, positions);
-const trades = tradeStats(h, lineups, tradeData);
+for (const miss of addExtraPicks(h, tradeData, read('data/extra-picks.json', {}))) console.warn(`extra-picks.json: no single trade matches ${miss}`);
+const trades = tradeStats(h, lineups, tradeData, { positions });
 const waivers = waiverStats(h, lineups, pickByYear(seasons, both('moves')));
 
 const names = h.managers.map((m) => m.manager);
