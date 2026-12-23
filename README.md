@@ -9,7 +9,7 @@ Example: https://theboysff.duckdns.org
 ## What's on it
 
 - **Hall:** champions and all-time standings.
-- **Seasons:** final standings and awards for each year.
+- **Seasons:** final standings, awards and the playoff bracket for each year.
 - **Record Book:** highest and lowest scores, blowouts, closest games, streaks.
 - **Managers:** a luck index (wins against what the scores deserved) and manager efficiency (how close each lineup came to the best one available).
 - **Players:** best player games, each manager's top players, best and worst draft picks, best drafters.
@@ -19,6 +19,16 @@ Example: https://theboysff.duckdns.org
 - **Drafts:** every draft board with grades, or one manager's draft pick by pick.
 
 The Players, Trades and Waivers tabs, manager efficiency and draft grades appear once you've collected lineups, trades, and adds and drops. Tables with arrows in their headings sort by any column.
+
+Every view has its own link, so an argument can be settled with one. Pick what you want to show and press **Copy link**, or the link icon beside a list:
+
+| Link | Opens |
+|---|---|
+| `#rivals/Ann/Bob` | Ann against Bob |
+| `#seasons/2024` | One season |
+| `#trades/2024` | One season's trades |
+| `#drafts/2024`, `#drafts/2024/Ann` | A draft board, or one manager's draft |
+| `#records/closest-games` | One list, by its title (works on every tab with lists) |
 
 ## Quick start
 
@@ -128,6 +138,7 @@ Anyone left out shows up as a separate manager. The same file also merges a nick
 | Where | Setting | What it does |
 |---|---|---|
 | `data/league.json` | `name` | League name shown on the site |
+| `data/league.json` | `url` | The site's address, like `https://example.com`, so links pasted in a chat show a picture ([details](#link-previews)) |
 | `data/league.json` | `yahoo`, `sleeper` | Years each platform covers, as above |
 | `data/league.json` | `prefer` | Platform that wins a year both have |
 | `data/league.json` | `rivalryGroups` | Groups of managers ranked against each other on the Rivalries tab ([details](#rivalry-groups)) |
@@ -135,11 +146,13 @@ Anyone left out shows up as a separate manager. The same file also merges a nick
 | `data/keepers.json` | | Keepers the platform missed, by year ([details](#fixing-keepers)) |
 | Environment | `SITE_OUT` | Folder to write the page to (default `data/site`) |
 | Environment | `LEAGUE_NAME` | League name, overriding `league.json` |
+| Environment | `SITE_URL` | The site's address, overriding `url` in `league.json` |
 
 ## How the numbers work
 
 - **Draft value:** where a player was taken at his position versus where he finished at it. "Claimed WR49, finished WR4" is +45. Keepers count as taken before the draft.
 - **Draft grades:** each pick is compared with what picks at that spot at that position have scored in your league (the 12th WR claimed, say). A draft's grade is those differences added up, measured against every draft in league history, so a strong year can have several A's and a weak one none. Keepers aren't graded.
+- **Playoff brackets** are worked out backwards from the final standings: the last week's game between 1st and 2nd, then the game each side won to get there. A season where that doesn't add up (two-week rounds, say) shows no bracket.
 - **Trade winners** are the side whose new players scored more for them over the rest of that season. Draft picks are listed but not scored.
 - **Keepers** come from the platform: Sleeper always marks them, and Yahoo marks them with an icon on its draft results. For a Yahoo season with no marks at all, the site guesses from the league's other seasons: late-round picks of players the manager ended the year before with, up to the usual number per team.
 
@@ -163,9 +176,19 @@ Platforms sometimes get keepers wrong, and a guess can be off (say the league ke
 
 Names match however the platform spells them ("CJ Stroud" finds "C.J. Stroud"), and the build warns about any it can't find. A season with any keeper marked counts as fully marked, so for a season the platform didn't mark at all, list every keeper. That replaces the guess.
 
+### Link previews
+
+Discord, GroupMe and other chats read a page's title, description and picture when someone pastes a link. The title and description always work. The picture needs the site's full address, so set it in `data/league.json`:
+
+```json
+{ "url": "https://example.com" }
+```
+
+The picture is the same for every league. To change it, edit [`site/images/social-card.html`](site/images/social-card.html), open it in a browser and save its `#card` element as `social-card.png` (1200x630) and `#icon` as `apple-touch-icon.png` (180x180). In browser developer tools, right-click the element and choose **Capture node screenshot**.
+
 ## Hosting
 
-The page is one HTML file, so any static host works. The example uses a free Oracle Cloud server, a free [DuckDNS](https://www.duckdns.org) address and [Caddy](https://caddyserver.com) for https:
+The page is one HTML file with its fonts and data inside, plus two images beside it, so any static host works. It loads nothing from other servers. The example uses a free Oracle Cloud server, a free [DuckDNS](https://www.duckdns.org) address and [Caddy](https://caddyserver.com) for https:
 
 ```
 yourname.duckdns.org {
@@ -191,14 +214,17 @@ npm test
 | `src/history.js` | Standings, records, awards and head-to-head from season results |
 | `src/players.js` | Player stats, keepers and draft grades from weekly lineups |
 | `src/trades.js` | Trade winners and trade records |
+| `scripts/bracket.js` | The playoff bracket of a finished season |
 | `src/sources.js` | Which platform each season comes from, and `keepers.json` fixes |
 | `src/sleeper.js` | Converts Sleeper's API responses to the shared season format |
 | `scripts/` | The build, the Sleeper and Yahoo API collectors, and the Yahoo browser collectors |
-| `site/template.html` | The page: markup, styles and script in one file; the build injects the data |
+| `site/template.html` | The page: markup, styles and script in one file; the build adds the data, fonts and head tags |
+| `site/fonts/` | The page's fonts, with their licenses |
+| `site/images/` | The link-preview picture and home-screen icon, and the page they are rendered from |
 | `test/` | Unit tests per module, plus `build.test.js`, which runs the real build on a sample league |
 
 CI runs the tests on Node 22 and 24 for every push. The Yahoo browser collectors run in Yahoo's pages, so they aren't covered by tests; check a fresh collection against Yahoo by hand.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The fonts in `site/fonts/` are under the SIL Open Font License, with each license beside them.

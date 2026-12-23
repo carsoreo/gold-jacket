@@ -2,6 +2,23 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+- Every view has its own link: a season, a season's trades, a head-to-head pair, a draft, one manager's draft, or a single record list. Copy link buttons sit beside them, and old links like `#rivals` still work.
+- Back and Forward step through tabs and choices, and return to where you were on the page.
+- Seasons show the playoff bracket, worked out from the final standings and left out when the results don't add up to one.
+- Head to head adds average scores, the biggest win and the current run.
+- Links pasted into chats show a title and description, and a picture once the site's address is set (`url` in `data/league.json`, or `SITE_URL`). The page also has a tab icon and a home-screen icon.
+- The fonts are inside the page instead of coming from Google, and a content security policy lets it load nothing from other servers and run only its own script.
+- A team or league name containing `$'`, `$&` or `$$` no longer corrupts the page.
+- Phones: trades are readable blocks instead of a wide table, standings fit the screen, long lists show five with a button for the rest, and chevrons mark tabs and tables that scroll sideways.
+- Desktop: the draft board shows every pick, and the head to head puts the score beside its games.
+- Tables show the column they are sorted by from the start, and the first press on a column where lower is better sorts lowest first.
+- New animations: chalk lines paint in, numbers count up, rows glide when a table is sorted, tabs slide the way you move. Reduced motion turns the movement off.
+- Keyboard and screen readers: arrow keys move between tabs, there is a skip link, and sort changes are announced.
+- The footer says which week the data runs through, and the luck note uses the league's own number of teams.
+- The page loads faster and nothing moves while it loads: each tab is drawn when first opened.
+
 ## 2.3.0 (2026-12-10)
 
 - `npm run yahoo` collects Yahoo seasons through Yahoo's API (with your own app's keys), saving the same files as the browser scripts: by default it refreshes the newest season's final weeks and leaves other seasons alone. `--check` writes nothing and shows what would change, plus any team-week whose starters don't add up to the score. The browser scripts stay as the fallback.
