@@ -749,13 +749,13 @@ draw.trades = () => {
     return m ? `${m[1] ? m[1] + ' ' : ''}${k.third ? `${m[1] ? k.third : k.third[0].toUpperCase() + k.third.slice(1)} ` : ''}${ord(Number(m[2]))}</b>${esc(m[3])}` : `${esc(k.label)}</b>`;
   };
   const player = (p) => `<b>${esc(p.name)}</b>&nbsp;${whole(p.value)}${p.later >= 5 ? ` <span class="dim">(${whole(p.later)} as a keeper)</span>` : ''}`;
-  const pick = (k) => `<b>${pickName(k)}${k.value == null ? '' : `&nbsp;${whole(k.value)}`}${k.became ? ` <span class="dim">→\u00a0${esc(k.became)}</span>` : ''}`;
+  const pick = (k) => `<b>${pickName(k)}${k.became ? ` →\u00a0${esc(k.became)}` : ''}${k.value == null ? '' : `&nbsp;${whole(k.value)}`}`;
   const got = (x) => [...x.players.map(player), ...x.picks.map(pick)].map((g) => `<li>${g}</li>`).join('') || '<li>Nothing listed</li>';
   const grade = (g) => g ? `<span class="grade"><span class="sr">Grade </span>${g}</span>` : '';
   const deal = (t) => `<li><time>${esc(t.date)}</time>${t.sides.map((x, i) => `<div class="side${t.winner === i ? ' won' : ''}"><p class="nm">${esc(x.manager)}${grade(x.grade)}${t.graded ? `<span class="total"><span class="sr">Total value </span>${whole(x.value)}</span>` : ''}</p><ul class="got">${got(x)}</ul></div>`).join('')}</li>`;
   const tradeYears = [...new Set(T.trades.map((t) => t.year))], 
     names = (x) => x.players.map((p) => esc(p.name)).join(', ') || plural(x.picks.length, 'pick'), plus = (x) => names(x) + (x.players.length && x.picks.length ? ` and ${x.picks.length === 1 ? 'a pick' : `${x.picks.length} picks`}` : '');
-  const PV = T.pickValues?.rounds, last = PV ? PV.findLastIndex((r, i) => i && r.join() !== PV[i - 1].join()) : 0; // the rounds after `last` are all worth the same
+  const PV = T.pickValues?.rounds, last = PV ? PV.findIndex((r) => r[0] - PV.at(-1).at(-1) <= 1) : 0; // from here on, rounds are worth about the same
   const howPlayers = `A player counts for the rest of that season${T.keepers ? ', then for every season someone keeps him, above what an ordinary keeper gives' : ''}. Anything still to come is an estimate.`;
   $('#p-trades').innerHTML = `<h2>Trades</h2><p class="note">${PV
     ? `Each side is graded on what it got: players and draft picks, in points above what a free agent would have scored. ${howPlayers} A pick counts for what picks at that spot have been worth here, whoever it turned into. An A means winning by more than the usual gap; a C on both sides means nobody won. Trades of only picks aren't graded.`
