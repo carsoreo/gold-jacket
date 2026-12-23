@@ -745,6 +745,7 @@ draw.trades = () => {
   const whole = (n) => String(Math.round(n)), signedWhole = (n) => signed(Math.round(n), whole(n));
   const pickName = (k) => {
     const m = /^(?:(\d{4}) )?Round (\d+)(.*)$/.exec(k.label);
+    if (m && k.spot) return `${k.spot}</b>${esc(m[3])}`; // used: its place in the draft, like 1.03
     return m ? `${m[1] ? m[1] + ' ' : ''}${k.third ? `${m[1] ? k.third : k.third[0].toUpperCase() + k.third.slice(1)} ` : ''}${ord(Number(m[2]))}</b>${esc(m[3])}` : `${esc(k.label)}</b>`;
   };
   const player = (p) => `<b>${esc(p.name)}</b>&nbsp;${whole(p.value)}${p.later >= 5 ? ` <span class="dim">(${whole(p.later)} as a keeper)</span>` : ''}`;
@@ -754,7 +755,7 @@ draw.trades = () => {
   const deal = (t) => `<li><time>${esc(t.date)}</time>${t.sides.map((x, i) => `<div class="side${t.winner === i ? ' won' : ''}"><p class="nm">${esc(x.manager)}${grade(x.grade)}${t.graded ? `<span class="total"><span class="sr">Total value </span>${whole(x.value)}</span>` : ''}</p><ul class="got">${got(x)}</ul></div>`).join('')}</li>`;
   const tradeYears = [...new Set(T.trades.map((t) => t.year))], 
     names = (x) => x.players.map((p) => esc(p.name)).join(', ') || plural(x.picks.length, 'pick'), plus = (x) => names(x) + (x.players.length && x.picks.length ? ` and ${x.picks.length === 1 ? 'a pick' : `${x.picks.length} picks`}` : '');
-  const PV = T.pickValues, last = PV ? PV.findLastIndex((r, i) => i && r.join() !== PV[i - 1].join()) : 0; // the rounds after `last` are all worth the same
+  const PV = T.pickValues?.rounds, last = PV ? PV.findLastIndex((r, i) => i && r.join() !== PV[i - 1].join()) : 0; // the rounds after `last` are all worth the same
   const howPlayers = `A player counts for the rest of that season${T.keepers ? ', then for every season someone keeps him, above what an ordinary keeper gives' : ''}. Anything still to come is an estimate.`;
   $('#p-trades').innerHTML = `<h2>Trades</h2><p class="note">${PV
     ? `Each side is graded on what it got: players and draft picks, in points above what a free agent would have scored. ${howPlayers} A pick counts for what picks at that spot have been worth here, whoever it turned into. An A means winning by more than the usual gap; a C on both sides means nobody won. Trades of only picks aren't graded.`
@@ -762,10 +763,10 @@ draw.trades = () => {
   ${list('Most lopsided trades', T.lopsided.map((t) => { const w = t.sides[t.winner], l = t.sides[1 - t.winner]; return ['+' + whole(t.margin), `${esc(w.manager)} <span class="dim">over ${esc(l.manager)}</span>`, `${t.year} · ${plus(w)} for ${plus(l)}`]; }), 'Value gained over the other side.', 'pair')}
   <div class="beside"><div><h2>Trade records</h2><p class="note">Graded trades won, lost and even, and the value gained or lost in them. The grade is for value gained per trade, against the other managers.</p>
   ${table([['Manager'], ['Grade', 'r'], ['Trades', 'r'], ['Record', 'r'], ['Net', 'r']], T.managers.map((m, i) => `<tr><td class="name">${esc(m.manager)}</td><td class="r grade" data-v="${m.grade ? 'FDCBA'.indexOf(m.grade) : ''}">${m.grade ?? none}</td><td class="r">${m.trades}</td><td class="r" data-v="${m.wins - m.losses}">${rec(m.wins, m.losses, m.even)}</td><td class="r" data-v="${m.net}">${flagFirst(i, signedWhole(m.net))}</td></tr>`), '', [4, 'descending'])}</div>
-  <div>${PV ? `<h2>What a pick is worth</h2><p class="note">From every pick made in this league${T.keepers ? ' since keepers began. The best players are kept, so round 1 starts well down the list' : ''}. Picks in the next draft are early, mid or late by the standings.</p>
+  <div>${PV ? `<h2>What a pick is worth</h2><p class="note">In the ${T.pickValues.year} draft, from what picks have given in this league. ${T.pickValues.kept ? `${T.pickValues.kept} players will be kept, so round 1 starts after them. ` : ''}Early, mid and late follow the standings, worst team first.</p>
   ${table([['Round'], ['Early', 'r'], ['Mid', 'r'], ['Late', 'r']], PV.slice(0, last + 1).map((r, i) => `<tr><td class="name">${ord(i + 1)}${i === last && last < PV.length - 1 ? ' and later' : ''}</td>${r.map((v) => `<td class="r">${v}</td>`).join('')}</tr>`))}` : ''}<h2>Favorite trade partners</h2>
   ${table([['Managers'], ['Trades', 'r']], T.partners.map((p) => `<tr><td class="name">${esc(p.pair)}</td><td class="r">${p.trades}</td></tr>`))}</div></div>
-  <div class="picker" id="every-trade"><h2>Every trade</h2><select id="ty" aria-label="Trade season">${options(tradeYears)}</select>${copyButton()}</div><p class="note">What each side got and what it's worth. A pick already used shows the player it became. Winner in bold.</p><div id="tradelist"></div>`;
+  <div class="picker" id="every-trade"><h2>Every trade</h2><select id="ty" aria-label="Trade season">${options(tradeYears)}</select>${copyButton()}</div><p class="note">What each side got and what it's worth. A pick already used shows its place in the draft and the player it became. Winner in bold.</p><div id="tradelist"></div>`;
   let tradesShown;
   $('#ty').onchange = (e) => go('trades', [e.target.value], { from: 'ty' });
   views.trades = {

@@ -14,11 +14,11 @@ const clean = (n) => n.replace(/[\uE000-\uF8FF]/g, '').replace(/\s+/g, ' ').trim
 
 // NFL week 1 kicks off the Thursday after Labor Day (the first Monday of September); fantasy weeks run Tuesday to Monday.
 export function weekOf(season, date) {
-  const m = /^(\w{3}) (\d+)/.exec(date ?? '');
+  const m = /^(\w{3}) (\d+)(?: (\d{4}))?/.exec(date ?? '');
   const month = m && ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(m[1]);
   if (!m || month < 0) return 1;
-  if (month > 0 && month < 7) return 1; // February to July is before the season
-  const day = Date.UTC(month ? season : season + 1, month, Number(m[2])); // January is the season's tail
+  if (month > 0 && month < 7 && !m[3]) return 1; // February to July is before the season, unless the date has its year
+  const day = Date.UTC(m[3] ? Number(m[3]) : month ? season : season + 1, month, Number(m[2])); // January is the season's tail
   const sep1 = new Date(Date.UTC(season, 8, 1)).getUTCDay();
   const laborDay = 1 + ((8 - sep1) % 7);
   const week1Tuesday = Date.UTC(season, 8, laborDay + 1);
@@ -42,11 +42,11 @@ export function addExtraPicks(history, trades, extra = {}) {
   return missed;
 }
 
-export function tradeStats(history, lineups, trades, { top = 10, positions = {} } = {}) {
+export function tradeStats(history, lineups, trades, { top = 10, positions = {}, drafts = {} } = {}) {
   if (!Object.keys(trades ?? {}).length) return null;
   const rows = lineupRows(history, lineups);
   const byKey = Object.groupBy(rows, (r) => `${r.year}|${r.team}|${r.name}`);
-  const worth = assetValues(history, rows, positionOf(rows, positions));
+  const worth = assetValues(history, rows, positionOf(rows, positions), drafts);
   const hasLineups = new Set(rows.map((r) => r.year));
   const list = [];
   for (const s of history.seasons) {
@@ -69,7 +69,7 @@ export function tradeStats(history, lineups, trades, { top = 10, positions = {} 
         const picks = side.picks.map((label) => {
           const m = /^(?:(\d{4}) )?Round (\d+)(?: \(from (.*)\))?$/.exec(label);
           const v = m && worth.pick(Number(m[1] ?? s.year + 1), Number(m[2]), m[3] ? byName[clean(m[3])] : sender);
-          return { label, third: v?.third ?? null, became: v?.became ?? null, value: v ? round2(v.value) : null };
+          return { label, third: v?.third ?? null, spot: v?.spot ?? null, became: v?.became ?? null, value: v ? round2(v.value) : null };
         });
         return { manager: byId[side.team]?.manager ?? '?', players, picks, value: round2([...players, ...picks].reduce((a, x) => a + (x.value ?? 0), 0)) };
       });
@@ -113,6 +113,6 @@ export function tradeStats(history, lineups, trades, { top = 10, positions = {} 
     managers: Object.values(managers).map(({ scored: n, ...m }) => ({ ...m, grade: n ? gradeFor((m.net / n - mean) / spread) : null })).toSorted((a, b) => b.net - a.net),
     partners,
     keepers: worth.keeperLeague,
-    pickValues: worth.table?.map((r) => r.map(Math.round)) ?? null, // by round: early, mid, late
+    pickValues: worth.table && { ...worth.table, rounds: worth.table.rounds.map((r) => r.map(Math.round)) }, // the next draft, by round: early, mid, late
   };
 }

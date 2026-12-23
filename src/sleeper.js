@@ -82,14 +82,20 @@ export function toLineups({ league, matchups }, players) {
 const DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' });
 
 // Trades in the Yahoo collector's shape: [{ date, sides: [{ team, players: [[name, pos]], picks: ['Round 2 (from X)'] }] }].
-export function toTrades({ rosters, users, transactions }, players) {
+// A trade after the season in its old league says its year ("Mar 3 2028, 9:00 am"): without one, spring is before the season.
+export function toTrades({ league, rosters, users, transactions }, players) {
   const user = Object.fromEntries(users.map((u) => [u.user_id, u]));
   const teamName = (rid) => { const r = rosters.find((x) => x.roster_id === rid); const u = user[r?.owner_id]; return u?.metadata?.team_name || u?.display_name || `Team ${rid}`; };
+  const dateOf = (d) => {
+    const text = DATE.format(d).replace(' AM', ' am').replace(' PM', ' pm');
+    const after = league && d.getUTCMonth() > 0 && d.getUTCMonth() < 7 && d.getUTCFullYear() > Number(league.season);
+    return after ? text.replace(',', ` ${d.getUTCFullYear()},`) : text;
+  };
   return Object.values(transactions).flat()
     .filter((t) => t.type === 'trade' && t.status === 'complete')
     .toSorted((a, b) => b.status_updated - a.status_updated)
     .map((t) => ({
-      date: DATE.format(new Date(t.status_updated ?? t.created)).replace(' AM', ' am').replace(' PM', ' pm'),
+      date: dateOf(new Date(t.status_updated ?? t.created)),
       sides: t.roster_ids.map((rid) => ({
         team: rid,
         players: Object.entries(t.adds ?? {}).filter(([, r]) => r === rid).map(([id]) => [playerName(players, id), players[id]?.position ?? null]),

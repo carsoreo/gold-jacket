@@ -57,6 +57,9 @@ test('Sleeper trades list players and picks for each side', () => {
     { team: 2, players: [['Josh Allen', 'QB']], picks: [] },
   ]);
   assert.match(t.date, /^Oct 1, /);
+  const spring = (y) => toTrades({ league: { season: '2027' }, rosters, users, transactions: { 1: [{ ...transactions[1][0], status_updated: Date.UTC(y, 2, 3, 16) }] } }, players)[0].date;
+  assert.match(spring(2027), /^Mar 3, /); // before the season
+  assert.match(spring(2028), /^Mar 3 2028, /); // after it
 });
 
 test('a migrated league: Sleeper marks keepers itself and team numbers do not carry over from Yahoo', () => {

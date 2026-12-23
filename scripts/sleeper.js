@@ -34,7 +34,7 @@ for (let id = start; id && id !== '0';) {
   const season = toSeason({ league, users, rosters, matchups, bracket, picks, complete }, players);
   history.push(season);
   lineups[season.year] = toLineups({ league, matchups }, players);
-  trades[season.year] = toTrades({ rosters, users, transactions }, players);
+  trades[season.year] = toTrades({ league, rosters, users, transactions }, players);
   console.log(`${season.year}: ${league.name}, ${rosters.length} teams, ${season.weeks.filter((w) => w.games.length).length} weeks, ${picks.length} picks, ${trades[season.year].length} trades${complete ? '' : ' (in progress)'}`);
   id = league.previous_league_id;
 }

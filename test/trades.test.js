@@ -92,7 +92,10 @@ test('picks are worth what that spot has given, and a used one shows who it beca
   assert.deepEqual([mid.became, late.became], ['P2023-1-2', 'P2023-1-4']);
   assert.ok(mid.value > late.value && late.value > fifth.value && fifth.value >= 0);
   assert.equal(t.trades[0].winner, 0); // even players, so the picks decide it
-  assert.ok(t.pickValues[0][0] > t.pickValues[0][2]);
+  assert.deepEqual([mid.spot, late.spot], ['1.02', '1.04']);
+  const { year, kept, rounds } = t.pickValues; // the next draft
+  assert.deepEqual([year, kept], [2024, 8]);
+  assert.ok(rounds[0][0] > rounds[0][2]);
 });
 
 test('a pick for a draft still to come follows the standings, and one further out is a mid pick', () => {
@@ -162,4 +165,32 @@ test('trades that can\'t be judged are not graded: nothing listed on a side, or 
   assert.equal(tradeStats(buildHistory(seasons), missing, { 2022: [deal('Sep 20, 9:00 am', { players: [['Star 2', 'RB']] }, { players: [['Star 1', 'RB']] })] }).trades[0].graded, false);
 });
 
-test('an offseason trade counts from week 1', () => assert.equal(weekOf(2024, 'Apr 10, 9:00 am'), 1));
+test('a spring trade is before the season, unless its date says it is the year after', () => {
+  assert.equal(weekOf(2024, 'Apr 10, 9:00 am'), 1);
+  assert.ok(weekOf(2024, 'Mar 3 2025, 9:00 am') > 18);
+});
+
+test('a coming draft with fewer keepers or an extra pick changes what its picks are worth', () => {
+  const { seasons, lineups: lu } = league([2020, 2021, 2022, 2023]);
+  const list = { 2023: [deal('Sep 20, 9:00 am', { players: [['Star 2', 'RB']], picks: ['Round 1 (from Ann FC)', '2026 Round 1'] }, { players: [['Star 1', 'RB']] })] };
+  const at = (drafts) => picksOf(tradeStats(buildHistory(seasons), lu, list, { drafts })).map((p) => p.value);
+  const usual = at({}), fewer = at({ 2024: { keepers: 1 } }), extra = at({ 2024: { extraPicks: [[1, 1]] } });
+  assert.ok(fewer[0] > usual[0] && fewer[1] > usual[1]); // and the drafts after it
+  assert.ok(extra[0] < usual[0]); assert.equal(extra[1], usual[1]); // that year only
+});
+
+test('once the next season is under way, a kept player goes by how he is doing in it', () => {
+  const { seasons, lineups: lu } = league([2020, 2021, 2022, 2023, 2024]);
+  const live = seasons.map((s) => (s.year === 2024 ? { ...s, playoffStart: 9, playoffTeams: 4, weeks: Array.from({ length: 6 }, (_, i) => ({ ...s.weeks[0], week: i + 1 })), finalThrough: 6 } : s));
+  const list = { 2023: [deal('Sep 20, 9:00 am', { players: [['Star 2', 'RB']] }, { players: [['Star 1', 'RB']] })] };
+  const scoring = (pts) => ({ ...lu, 2024: Array.from({ length: 6 }, (_, i) => lu[2024].slice(0, 4).map((r) => ({ ...r, w: i + 1, p: r.p.map((x) => (x[1] === 'Star 2' ? [...x.slice(0, 3), pts] : x)) }))).flat() });
+  const later = (pts) => tradeStats(buildHistory(live), scoring(pts), list).trades[0].sides[0].players[0].later;
+  assert.ok(later(40) > later(20) && later(20) > later(1));
+});
+
+test('a season without lineups does not wipe out a kept player', () => {
+  const { seasons, lineups: lu } = league([2020, 2021, 2022, 2023]);
+  const { 2022: _, ...missing } = lu;
+  const list = { 2021: [deal('Sep 20, 9:00 am', { players: [['Star 2', 'RB']] }, { players: [['P2021-1-1', 'RB']] })] };
+  assert.ok(tradeStats(buildHistory(seasons), missing, list).trades[0].sides[0].players[0].later > 0);
+});

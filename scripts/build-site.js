@@ -40,7 +40,7 @@ for (const p of Object.values(sleeperList)) {
 }
 const players = playerStats(h, lineups, 10, positions);
 for (const miss of addExtraPicks(h, tradeData, read('data/extra-picks.json', {}))) console.warn(`extra-picks.json: no single trade matches ${miss}`);
-const trades = tradeStats(h, lineups, tradeData, { positions });
+const trades = tradeStats(h, lineups, tradeData, { positions, drafts: config.drafts });
 const waivers = waiverStats(h, lineups, pickByYear(seasons, both('moves')));
 
 const names = h.managers.map((m) => m.manager);

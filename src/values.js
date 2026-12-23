@@ -6,14 +6,16 @@
 //   average last keeper on a team). Seasons still to come are estimated from how players that good have held up before.
 // - A pick is worth what picks at that spot have given in this league's drafts, measured the same way. Single picks are
 //   mostly luck, so it's a smooth curve through every pick made, not the one player it turned into. In a keeper league
-//   only drafts with keepers count: the best players are kept, so round 1 there starts around the 51st player.
+//   only drafts with keepers count, and the curve goes by how many players are gone, kept ones included: after 50
+//   keepers, round 1 starts at the 51st player. So a draft with fewer keepers has better picks.
 
 const clean = (n) => n.replace(/[\uE000-\uF8FF]/g, '').replace(/\s+/g, ' ').trim();
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
-const PACE = 0.8;
+const SETTLED = 5; // weeks into a season before a kept player goes by that season alone
 const MIN_PICKS = 100; // fewer drafted players than this says too little about what a pick is worth
 
-export function assetValues(history, rows, posOf) {
+// rules: drafts still to come that differ from the last one (league.json "drafts"), see README.
+export function assetValues(history, rows, posOf, rules = {}) {
   const weeks = {}; // year|name -> his player-weeks
   for (const r of rows) (weeks[`${r.year}|${r.name}`] ??= []).push(r);
   const byYear = Object.groupBy(rows, (r) => r.year);
@@ -42,17 +44,20 @@ export function assetValues(history, rows, posOf) {
   const season = Object.fromEntries(history.seasons.map((s) => [s.year, s]));
   const kept = {}; // year -> names kept into that season
   for (const s of history.seasons) kept[s.year] = new Set(s.draft.filter((d) => d.keeper).map((d) => clean(d.player)));
-  const keeperLeague = history.seasons.some((s) => kept[s.year].size);
+  // Whether the league keeps players now. Sleeper says so. Yahoo's newest season can come without its keeper marks, so
+  // one unmarked season after marked ones still counts as a keeper league, and two in a row don't.
+  const drafted = history.seasons.filter((s) => s.draft.length), newest = drafted.at(-1);
+  const keeperLeague = !!newest && (kept[newest.year].size > 0 || (!newest.keepersKnown && kept[drafted.at(-2)?.year]?.size > 0));
 
   // An ordinary keeper: the last one on each team (by the season before), and what he gave.
-  const last = history.seasons.filter((s) => s.complete && kept[s.year].size).flatMap((s) => Object.values(Object.groupBy(s.draft.filter((d) => d.keeper), (d) => d.team))
+  const last = history.seasons.filter((s) => s.complete && byYear[s.year] && kept[s.year].size).flatMap((s) => Object.values(Object.groupBy(s.draft.filter((d) => d.keeper), (d) => d.team))
     .map((g) => g.map((d) => clean(d.player)).toSorted((a, b) => seasonValue(s.year - 1, a) - seasonValue(s.year - 1, b))[0]).map((n) => seasonValue(s.year, n)));
   const keeperLevel = mean(last);
 
   // Later seasons still to come, from how good he was this season: `ahead` points per point of value. Fitted on every
   // player-season with a finished season after it, and repeated because each later season has its own seasons after it.
   // One rate for every position people keep predicted held-out seasons best (by position, there are too few players).
-  const past = history.seasons.filter((s) => season[s.year + 1]?.complete && kept[s.year + 1].size)
+  const past = history.seasons.filter((s) => season[s.year + 1]?.complete && byYear[s.year + 1] && kept[s.year + 1].size)
     .flatMap((s) => [...new Set((byYear[s.year] ?? []).map((r) => r.name))].map((n) => ({ pos: posOf(n), v: seasonValue(s.year, n), next: kept[s.year + 1].has(n) ? seasonValue(s.year + 1, n) : null })))
     .filter((p) => p.v > 0);
   const keepable = new Set(Object.entries(Object.groupBy(past, (p) => p.pos)).filter(([, ps]) => ps.filter((p) => p.next != null).length >= ps.length * 0.05).map(([pos]) => pos)); // nobody keeps a kicker
@@ -67,46 +72,73 @@ export function assetValues(history, rows, posOf) {
   const rate = spread ? held.reduce((a, p) => a + (p.v - mv) * (p.later - ml), 0) / spread : 0;
   const ifKept = (v) => Math.max(0, ml + rate * (v - mv));
 
-  // The part of a season still to be played, at a player's pace so far. Hot starts cool off: in past seasons the weeks
-  // left gave about PACE of what the pace said.
-  const toCome = (year, name) => {
-    const played = new Set((byYear[year] ?? []).map((r) => r.week)).size;
-    if (season[year].complete || !played) return 0;
-    return PACE * (seasonValue(year, name) / played) * Math.max(0, season[year].endWeek - played);
-  };
+  // The part of a season still to be played, at a player's pace so far. A hot start cools off, and the fewer weeks behind
+  // it the more: after n weeks it counts n/(n+1), close to what past seasons did.
+  const playedIn = Object.fromEntries(history.seasons.map((s) => [s.year, new Set((byYear[s.year] ?? []).map((r) => r.week)).size]));
+  const toCome = (year, name) => (season[year].complete || !playedIn[year] ? 0
+    : (seasonValue(year, name) / (playedIn[year] + 1)) * Math.max(0, season[year].endWeek - playedIn[year]));
 
   // Everything after a season: finished seasons as they happened, then the estimate from the last one played.
   const later = (year, name) => {
     const next = season[year + 1], known = next && kept[year + 1].size;
     if (known && !kept[year + 1].has(name)) return 0;
-    if (known && next.complete) return Math.max(0, seasonValue(year + 1, name) - keeperLevel) + later(year + 1, name);
+    if (known && next.complete && byYear[year + 1]) return Math.max(0, seasonValue(year + 1, name) - keeperLevel) + later(year + 1, name);
     const v = seasonValue(year, name) + toCome(year, name);
-    if (known) return ifKept(v);
-    return keepable.has(posOf(name)) ? ahead * v : 0;
+    if (known) {
+      // Kept, and that season isn't over (or has no lineups): what kept players like him have given, handing over to his
+      // own pace during its first weeks.
+      const sure = next.complete ? 0 : Math.min(1, playedIn[year + 1] / SETTLED);
+      const pace = seasonValue(year + 1, name) + toCome(year + 1, name);
+      return (1 - sure) * ifKept(v) + sure * (Math.max(0, pace - keeperLevel) + (keeperLeague ? ahead * pace : 0));
+    }
+    return keeperLeague && keepable.has(posOf(name)) ? ahead * v : 0;
   };
   const player = (year, name, from) => {
     const n = clean(name);
-    return { now: seasonValue(year, n, from) + toCome(year, n), later: keeperLeague ? later(year, n) : 0 };
+    return { now: seasonValue(year, n, from) + toCome(year, n), later: later(year, n) };
   };
 
   // Picks: a curve that falls with each pick and flattens out, least squares over every real pick in a comparable draft.
   // (A season without lineups says nothing about what its picks gave.)
   const drafts = history.seasons.filter((s) => s.complete && s.draft.length && byYear[s.year] && !!kept[s.year].size === keeperLeague);
-  const made = drafts.flatMap((s) => s.draft.filter((d) => !d.keeper).map((d) => {
+  const made = drafts.flatMap((s) => s.draft.filter((d) => !d.keeper).map((d, i) => {
     const v = player(s.year, d.player);
-    return { spot: (d.round - 1) * s.teams.length + d.pick, value: v.now + v.later };
+    return { pick: i + 1, gone: kept[s.year].size + i + 1, value: v.now + v.later };
   }));
-  let curve = null;
+  // One superstar (a pick worth more than 99 in 100 others) counts only up to that mark, or he'd bend the whole curve.
+  const cap = made.map((p) => p.value).toSorted((a, b) => a - b)[Math.floor(made.length * 0.99)];
+  for (const p of made) p.value = Math.min(p.value, cap);
+  // `k` is how fast value falls from pick to pick. The data allows a range of them, so the answer is an average over the
+  // range, each weighted by how well it fits the pick numbers. The curve itself then goes by the players gone. Of the
+  // versions tried, this predicted held-out drafts best and moved least from one season to the next.
+  const fall = (spot, k) => {
+    const e = made.map((p) => Math.exp(-p[spot] / k)), me = mean(e), mv = mean(made.map((p) => p.value));
+    const top = made.reduce((a, p, i) => a + (e[i] - me) * (p.value - mv), 0) / e.reduce((a, x) => a + (x - me) ** 2, 0);
+    const floor = Math.max(0, mv - top * me);
+    return { k, top, floor, err: made.reduce((a, p, i) => a + (p.value - floor - top * e[i]) ** 2, 0) };
+  };
+  let curves = [];
   if (made.length >= MIN_PICKS) {
-    for (let k = 4; k <= 80; k++) {
-      const e = made.map((p) => Math.exp(-p.spot / k)), me = mean(e), mv = mean(made.map((p) => p.value));
-      const top = made.reduce((a, p, i) => a + (e[i] - me) * (p.value - mv), 0) / e.reduce((a, x) => a + (x - me) ** 2, 0);
-      const floor = Math.max(0, mv - top * me);
-      const err = made.reduce((a, p, i) => a + (p.value - floor - top * e[i]) ** 2, 0);
-      if (top > 0 && (!curve || err < curve.err)) curve = { top, k, floor, err };
-    }
+    const fits = Array.from({ length: 25 }, (_, i) => fall('pick', 4 * 20 ** (i / 24))).filter((c) => c.top > 0); // 4 to 80 picks
+    const least = Math.min(...fits.map((c) => c.err));
+    curves = fits.map((c) => ({ ...fall('gone', c.k), weight: Math.exp(-(c.err - least) / (2 * (least / made.length || 1))) })).filter((c) => c.top > 0);
   }
-  const at = (spot) => curve.floor + curve.top * Math.exp(-spot / curve.k);
+  const curve = curves.length > 0, total = curves.reduce((a, c) => a + c.weight, 0);
+  const at = (gone) => curves.reduce((a, c) => a + c.weight * (c.floor + c.top * Math.exp(-gone / c.k)), 0) / total;
+
+  // The shape of a draft still to come: the last one's, unless league.json says otherwise. Teams and keepers carry on to
+  // the years after; extra picks (a lottery pick, say) are that year's only.
+  const latest = newest ?? history.seasons.at(-1), marked = keeperLeague ? drafted.findLast((s) => kept[s.year].size) : latest;
+  const shape = (year) => {
+    const said = Object.keys(rules).map(Number).filter((y) => y <= year).toSorted((a, b) => a - b).map((y) => rules[y]);
+    const teams = said.findLast((r) => r.teams)?.teams ?? latest.teams.length;
+    const each = said.findLast((r) => r.keepers != null)?.keepers ?? Math.round(kept[marked.year].size / marked.teams.length);
+    return { teams, gone: teams * each, extra: rules[year]?.extraPicks ?? [] };
+  };
+  // Players gone when the team drafting at `order` picks. An extra first-round pick somewhere in a range counts by the
+  // chance that it comes first.
+  const goneAt = ({ teams, gone, extra }, round, order) => gone + (round - 1) * teams + order
+    + extra.reduce((a, [lo, hi]) => a + (round > 1 ? 1 : Math.min(1, Math.max(0, (order - lo + 1) / (hi - lo + 1)))), 0);
 
   // Whose pick each spot was, before trades: the team that picked there most. Rounds either repeat the same order or
   // turn around every time (a snake); whichever fits the board better. Keeper rounds can run in their own order, so only
@@ -143,27 +175,29 @@ export function assetValues(history, rows, posOf) {
   };
 
   // A pick by draft year, round and whose it was. Once that draft has happened its exact spot is known. For the next
-  // draft it's early, mid or late by the standings, worst first. Further out nobody knows, so it counts as the middle of the round.
+  // draft it's early, mid or late by the standings, worst first. Further out nobody knows, so it counts as the middle of
+  // the round.
+  const MIDDLE = { early: 0.15, mid: 0.5, late: 0.85 };
+  const upcoming = (year, round, third) => { const d = shape(year); return at(goneAt(d, round, MIDDLE[third] * d.teams + 0.5)); };
   const pick = (year, round, original) => {
     if (!curve) return null;
-    const manager = heir(original, year);
-    const s = season[year], prev = season[year - 1], teams = (s?.teams.length ? s : prev ?? history.seasons.at(-1)).teams;
-    let slot = spots[year]?.spot(round, manager) ?? null;
-    if (slot == null && !s?.draft.length && prev?.games.length) {
-      const order = prev.teams.toSorted((a, b) => b.rank - a.rank).findIndex((t) => t.manager === manager);
+    const s = season[year], prev = season[year - 1], manager = heir(original, year);
+    const slot = spots[year]?.spot(round, manager);
+    if (slot) {
+      const real = s.draft.filter((d) => !d.keeper), i = real.findIndex((d) => d.round === round && d.pick === slot);
+      return { third: null, spot: `${round}.${String(slot).padStart(2, '0')}`, became: i < 0 ? null : clean(real[i].player),
+        value: at(kept[year].size + (i < 0 ? (round - 1) * s.teams.length + slot : i + 1)) };
+    }
+    let third = null;
+    if (!s?.draft.length && prev?.games.length) {
+      const order = prev.teams.toSorted((a, b) => b.rank - a.rank).findIndex((t) => t.manager === manager), { teams } = shape(year);
       const snake = spots[history.seasons.findLast((x) => x.year < year && spots[x.year])?.year]?.snake; // as the last draft ran
-      if (order >= 0) slot = snake && round % 2 === 0 ? teams.length - order : order + 1;
+      const at = snake && round % 2 === 0 ? teams - order : order + 1;
+      if (order >= 0) third = at <= Math.round(teams * 0.3) ? 'early' : at > Math.round(teams * 0.7) ? 'late' : 'mid';
     }
-    if (slot != null && spots[year]) {
-      const drafted = s.draft.find((d) => d.round === round && d.pick === slot && !d.keeper);
-      return { third: null, value: at((round - 1) * teams.length + slot), became: drafted ? clean(drafted.player) : null };
-    }
-    const third = slot == null ? null : slot <= Math.round(teams.length * 0.3) ? 'early' : slot > Math.round(teams.length * 0.7) ? 'late' : 'mid';
-    const middle = { early: 0.15, mid: 0.5, late: 0.85 }[third ?? 'mid'] * teams.length + 0.5;
-    return { third, value: at((round - 1) * teams.length + middle), became: null };
+    return { third, spot: null, became: null, value: upcoming(year, round, third ?? 'mid') };
   };
-  const rounds = Math.max(0, ...drafts.flatMap((s) => s.draft.filter((d) => !d.keeper).map((d) => d.round)));
-  const size = history.seasons.at(-1)?.teams.length ?? 10;
-  const table = curve ? Array.from({ length: rounds }, (_, i) => [0.15, 0.5, 0.85].map((x) => at(i * size + x * size + 0.5))) : null;
+  const next = latest.year + 1, rounds = Math.max(0, ...drafts.flatMap((s) => s.draft.filter((d) => !d.keeper).map((d) => d.round)));
+  const table = curve ? { year: next, kept: shape(next).gone, rounds: Array.from({ length: rounds }, (_, i) => Object.keys(MIDDLE).map((t) => upcoming(next, i + 1, t))) } : null;
   return { player, pick, table, keeperLeague };
 }

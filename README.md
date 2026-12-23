@@ -150,6 +150,7 @@ Anyone left out shows up as a separate manager. The same file also merges a nick
 | `data/league.json` | `yahoo`, `sleeper` | Years each platform covers, as above |
 | `data/league.json` | `prefer` | Platform that wins a year both have |
 | `data/league.json` | `rivalryGroups` | Groups of managers ranked against each other on the Rivalries tab ([details](#rivalry-groups)) |
+| `data/league.json` | `drafts` | Teams, keepers and extra picks in drafts to come, when they change ([details](#a-draft-that-will-be-different)) |
 | `data/managers.json` | | Merges names across platforms and seasons |
 | `data/keepers.json` | | Keepers the platform missed, by year ([details](#fixing-keepers)) |
 | `data/extra-picks.json` | | Traded picks the platform couldn't record ([details](#picks-the-platform-cant-record)) |
@@ -162,7 +163,7 @@ Anyone left out shows up as a separate manager. The same file also merges a nick
 - **Draft value:** where a player was taken at his position versus where he finished at it. "Claimed WR49, finished WR4" is +45. Keepers count as taken before the draft.
 - **Draft grades:** each pick is compared with what picks at that spot at that position have scored in your league (the 12th WR claimed, say). A draft's grade is those differences added up, measured against every draft in league history, so a strong year can have several A's and a weak one none. Keepers aren't graded.
 - **Playoff brackets** are worked out backwards from the final standings: the last week's game between 1st and 2nd, then the game each side won to get there. A season where that doesn't add up (two-week rounds, say) shows no bracket.
-- **Trade winners** are the side whose new players scored more for them over the rest of that season. Draft picks are listed but not scored. Weeks the team had no game don't count.
+- **Trade winners** are the side that got more value in players and draft picks ([how trades are graded](#how-trades-are-graded)).
 - **Waiver pickups** count the points a player started for the team that added him until it dropped or traded him. Drops count what he then started elsewhere. Weeks a team had no game don't count.
 - **Manager efficiency** is the points your starters scored against the best lineup the roster could have set that week.
 - **Best regular seasons** go by win percentage (a tie is half a win), then points.
@@ -184,10 +185,20 @@ Each season goes to the best record in the games the group played against each o
 Everything is counted in points above what a free agent at that position would have scored, so a pick can be weighed against a player.
 
 - **A player** counts for the rest of the season he was traded in. In a keeper league he also counts for each season after it that someone keeps him, above what an ordinary keeper gives, since he takes up a keeper spot. Weeks and seasons still to come are estimated, from his pace so far and from how players that good have held up in your league.
-- **A pick** counts for what picks at that spot have been worth in your own drafts: a smooth curve through every pick made, not the one player it became. Used picks go by the exact spot they had. Picks in the next draft count as early, mid or late by the standings, and picks further out as mid.
+- **A pick** counts for what picks at that spot have been worth in your own drafts: a smooth curve through every pick made, not the one player it became. It goes by how many players are gone, keepers included, so a draft with fewer keepers has better picks. Used picks go by the exact spot they had (1.03 is round 1, pick 3). Picks in the next draft count as early, mid or late by the standings, and picks further out as mid.
 - **Grades** compare the gap between the two sides with the average gap in your league's trades. An A is more than a full gap ahead, and a C on both sides is a trade nobody won. Trades of only picks, and trades with nothing listed on one side, aren't graded.
 
 Picks are valued once 100 have been made in finished seasons (only drafts with keepers, in a keeper league). Before that, trades with players on both sides are graded on the players alone, keeper value included.
+
+### A draft that will be different
+
+The next draft is taken to have as many teams and keepers as the last one. If that's changing, say so by year in `data/league.json`:
+
+```json
+{ "drafts": { "2027": { "teams": 11, "keepers": 4, "extraPicks": [[1, 4]] } } }
+```
+
+`keepers` is per team. Teams and keepers carry on to the years after. `extraPicks` are extra first-round picks that year, each with the first and last spot it could land on, such as a lottery pick.
 
 ### Picks the platform can't record
 
