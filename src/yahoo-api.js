@@ -157,6 +157,45 @@ export function merge(files, { season, lineups, trades, moves = [] }) {
   return { history, lineups: { ...files.lineups, [season.year]: lineups }, trades: { ...files.trades, [season.year]: trades }, moves: { ...files.moves, [season.year]: moves } };
 }
 
+// Team-weeks whose starters don't add up to the team's score.
+const mismatches = ({ season, lineups }) => {
+  const scores = new Map(season.weeks.flatMap((w) => w.games.flat().map((g) => [`${w.week}.${g.team}`, g.points])));
+  return lineups.flatMap((r) => {
+    const team = scores.get(`${r.w}.${r.t}`), sum = r.p.filter((p) => !BENCH.has(p[2])).reduce((a, p) => a + (p[3] ?? 0), 0);
+    return team != null && Math.abs(sum - team) > 0.005 ? [`week ${r.w}, team ${r.t}: starters ${sum.toFixed(2)}, score ${team}`] : [];
+  });
+};
+
+// Reasons not to save a collected season, for runs nobody is watching: Yahoo answered, but with less than is
+// already saved or with numbers that contradict each other. Empty when it is fine.
+export function problems(files, got) {
+  const { season, lineups, trades = [], moves = [] } = got, year = season.year, final = season.finalThrough;
+  const old = files.history.find((s) => s.year === year);
+  const out = [];
+  if (!season.teams.length) out.push('no teams');
+  if (old?.teams?.length > season.teams.length) out.push(`${season.teams.length} teams, ${old.teams.length} saved`);
+  if (!Number.isInteger(final)) out.push('no final week');
+  if (old?.finalThrough > final) out.push(`final through week ${final}, week ${old.finalThrough} saved`);
+  const blank = season.teams.filter((t) => ![t.wins, t.losses, t.ties, t.pf, t.pa].every(Number.isFinite) || (final >= 1 && t.rank == null));
+  if (blank.length) out.push(`standings incomplete for team ${blank.map((t) => t.id).join(', ')}`);
+  for (const { week, games } of season.weeks) {
+    if (!(week <= final)) continue;
+    const had = old?.weeks?.find((w) => w.week === week)?.games.length ?? 0;
+    if (!games.length) out.push(`week ${week} is final but has no games`);
+    else if (games.length < had) out.push(`week ${week}: ${games.length} games, ${had} saved`);
+    const points = games.flat().map((t) => t.points);
+    if (points.some((x) => !Number.isFinite(x)) || (games.length && points.every((x) => x === 0))) out.push(`week ${week} is final but has no scores`); // one 0-0 game can be real: two abandoned teams
+    const empty = lineups.filter((r) => r.w === week && !r.p.length).length;
+    if (empty) out.push(`week ${week}: ${empty} empty lineup${empty === 1 ? '' : 's'}`);
+  }
+  if (old?.draft?.length > season.draft.length) out.push(`${season.draft.length} draft picks, ${old.draft.length} saved`);
+  // A commissioner can undo a move or two, so only a clear drop counts.
+  for (const [name, now, was] of [['trades', trades, files.trades?.[year]], ['adds and drops', moves, files.moves?.[year]]]) if (now.length < (was?.length ?? 0) * 0.9) out.push(`${now.length} ${name}, ${was.length} saved`);
+  // A score the commissioner changed by hand never adds up. Once saved with --force, it doesn't hold up later weeks.
+  const known = new Set(old?.weeks ? mismatches({ season: old, lineups: files.lineups?.[year] ?? [] }) : []);
+  return out.concat(mismatches(got).filter((m) => !known.has(m)));
+}
+
 // A short report of what a collected season would change, plus a check that starters add up to each team's score.
 export function check(files, { season, lineups, trades, moves = [] }) {
   const out = [], list = (title, lines) => { out.push(`${title}: ${lines.length ? lines.length : 'same'}`); out.push(...lines.slice(0, 10).map((l) => `  ${l}`)); if (lines.length > 10) out.push(`  … and ${lines.length - 10} more`); };
@@ -172,9 +211,6 @@ export function check(files, { season, lineups, trades, moves = [] }) {
   const had = new Set((files.trades[season.year] ?? []).map(sig)), have = new Set(trades.map(sig));
   list('Trades', [...trades.filter((t) => !had.has(sig(t))).map((t) => `new or changed: ${t.date}`), ...(files.trades[season.year] ?? []).filter((t) => !have.has(sig(t))).map((t) => `gone or changed: ${t.date}`)]);
   out.push(`Adds and drops: ${moves.length} (saved: ${(files.moves?.[season.year] ?? []).length})`);
-  list('Starters not adding up to the team score', lineups.flatMap((r) => {
-    const team = now.get(`week ${r.w}, team ${r.t}`), sum = r.p.filter((p) => !BENCH.has(p[2])).reduce((a, p) => a + (p[3] ?? 0), 0);
-    return team != null && Math.abs(sum - team) > 0.005 ? [`week ${r.w}, team ${r.t}: starters ${sum.toFixed(2)}, score ${team}`] : [];
-  }));
+  list('Starters not adding up to the team score', mismatches({ season, lineups }));
   return out;
 }

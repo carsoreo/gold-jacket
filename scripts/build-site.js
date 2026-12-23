@@ -120,6 +120,7 @@ const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 html = html.replace('SCRIPT_HASH', () => `'sha256-${crypto.createHash('sha256').update(script).digest('base64')}'`);
 
 fs.mkdirSync(out, { recursive: true });
-fs.writeFileSync(`${out}/index.html`, html);
+fs.writeFileSync(`${out}/index.html.new`, html); // swapped in whole, so a visitor never gets half a page
+fs.renameSync(`${out}/index.html.new`, `${out}/index.html`);
 for (const image of ['social-card.png', 'apple-touch-icon.png']) fs.copyFileSync(new URL(`images/${image}`, site), `${out}/${image}`);
 console.log(`Built ${out}/index.html: ${h.seasons.length} season${h.seasons.length === 1 ? '' : 's'}, ${names.length} managers${players ? ', player stats' : ''}${trades ? ', trades' : ''}${waivers ? ', waivers' : ''}.`);

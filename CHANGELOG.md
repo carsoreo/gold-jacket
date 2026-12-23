@@ -2,6 +2,12 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## 2.5.0 (2026-12-23)
+
+- `npm run yahoo` doesn't save a season that looks wrong: less than is already saved (teams, games, picks, trades, moves, final weeks), a final week without scores, incomplete standings, or starters that don't add up to the score. It lists what is off and exits with an error; `--force` saves anyway.
+- The data files and the page are swapped in whole, so a crash or a full disk can't leave half of one. A broken download of Sleeper's player list no longer replaces the good one.
+- `scripts/refresh.sh` keeps a dated copy of the Yahoo files in `data/backup/` before collecting.
+
 ## 2.4.0 (2026-12-23)
 
 - Every view has its own link: a season, a season's trades, a head-to-head pair, a draft, one manager's draft, or a single record list. Copy link buttons sit beside them, and old links like `#rivals` still work.

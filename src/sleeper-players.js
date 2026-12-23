@@ -10,7 +10,10 @@ export async function sleeperPlayers({ required = false } = {}) {
       const res = await fetch('https://api.sleeper.app/v1/players/nfl');
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       fs.mkdirSync('data', { recursive: true });
-      fs.writeFileSync(PLAYERS, await res.text());
+      const text = await res.text();
+      if (!Object.keys(JSON.parse(text) ?? {}).length) throw new Error('an empty list');
+      fs.writeFileSync(`${PLAYERS}.new`, text); // swapped in whole, so a broken download never replaces a good list
+      fs.renameSync(`${PLAYERS}.new`, PLAYERS);
     } catch (err) {
       if (required && !fs.existsSync(PLAYERS)) throw new Error(`Couldn't download Sleeper's player list: ${err.message}`);
       console.warn(`Couldn't refresh Sleeper's player list (${err.message}); using what's there.`);

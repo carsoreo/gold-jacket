@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { flatten, yahooClient, collectSeason, merge, check, tradeDate } from '../src/yahoo-api.js';
+import { flatten, yahooClient, collectSeason, merge, check, problems, tradeDate } from '../src/yahoo-api.js';
 
 // Raw responses in Yahoo's own wrapping, for a 2-team league two weeks long with week 1 final.
 const T = (n) => `461.l.7.t.${n}`;
@@ -117,6 +117,44 @@ test('a season collects into the same shapes the browser scripts save, final wee
     'Trades: 1', '  new or changed: Nov 21, 11:02 pm',
     'Adds and drops: 2 (saved: 0)',
     'Starters not adding up to the team score: 1', '  week 1, team 2: starters 80.00, score 90']);
+});
+
+test('a season that looks wrong is reported, so an unattended run does not save it', () => {
+  const team = (id) => ({ id, rank: id, wins: 1, losses: 0, ties: 0, pf: 10, pa: 9 }), starter = (points) => [[1, 'A', 'QB', points], [2, 'B', 'BN', 50], [3, 'C', 'IR', 9]];
+  const good = { season: { year: 2026, finalThrough: 1, teams: [team(1), team(2)], draft: [{}, {}], weeks: [{ week: 1, games: [[{ team: 1, points: 10 }, { team: 2, points: 9 }]] }, { week: 2, games: [] }] },
+    lineups: [{ w: 1, t: 1, p: starter(10) }, { w: 1, t: 2, p: starter(9) }], trades: [{}], moves: [{}, {}] };
+  const files = { history: [structuredClone(good.season)], lineups: { 2026: good.lineups }, trades: { 2026: good.trades }, moves: { 2026: good.moves } };
+  const bad = (change) => { const got = structuredClone(good); change(got); return problems(files, got); };
+  assert.deepEqual(problems(files, good), []); // bench points don't count, and a week still to come may be empty
+  assert.deepEqual(problems({ history: [] }, good), []); // a first run has nothing to compare with
+  assert.deepEqual(bad((g) => g.season.teams.pop()), ['1 teams, 2 saved']);
+  assert.deepEqual(bad((g) => { g.season.teams = []; }), ['no teams', '0 teams, 2 saved']);
+  assert.deepEqual(bad((g) => { g.season.finalThrough = 0; }), ['final through week 0, week 1 saved']);
+  assert.deepEqual(bad((g) => { g.season.finalThrough = NaN; }), ['no final week']);
+  assert.deepEqual(bad((g) => { g.season.finalThrough = 2; }), ['week 2 is final but has no games']);
+  assert.deepEqual(bad((g) => { g.season.draft = []; }), ['0 draft picks, 2 saved']);
+  assert.deepEqual(bad((g) => { g.lineups[0].p = []; }), ['week 1: 1 empty lineup', 'week 1, team 1: starters 0.00, score 10']);
+  assert.deepEqual(bad((g) => { g.lineups[1].p = starter(8); }), ['week 1, team 2: starters 8.00, score 9']);
+  assert.deepEqual(bad((g) => { g.trades = []; g.moves = []; }), ['0 trades, 1 saved', '0 adds and drops, 2 saved']);
+  assert.deepEqual(bad((g) => { g.season.teams[1].rank = null; }), ['standings incomplete for team 2']);
+  assert.deepEqual(bad((g) => { g.season.teams[0].wins = NaN; }), ['standings incomplete for team 1']);
+  assert.deepEqual(bad((g) => { g.season.weeks[0].games[0].forEach((t) => { t.points = 0; }); g.lineups = []; }), ['week 1 is final but has no scores']);
+  assert.deepEqual(bad((g) => { g.season.weeks[0].games[0][0].points = NaN; }), ['week 1 is final but has no scores']);
+
+  assert.deepEqual(bad((g) => { g.season.weeks[0].games.push([{ team: 3, points: 0 }, { team: 4, points: 0 }]); }), []); // two abandoned teams
+
+  const more = structuredClone(files);
+  more.history[0].weeks[0].games.push([{ team: 3, points: 1 }, { team: 4, points: 2 }]);
+  assert.deepEqual(problems(more, good), ['week 1: 1 games, 2 saved']);
+
+  // A score changed by the commissioner and already saved is let through; a different one is not.
+  const edited = structuredClone(good);
+  edited.season.weeks[0].games[0][0].points = 12;
+  const saved = { ...files, history: [edited.season] };
+  assert.deepEqual(problems(saved, edited), []);
+  edited.season = structuredClone(edited.season);
+  edited.season.weeks[0].games[0][0].points = 13;
+  assert.deepEqual(problems(saved, edited), ['week 1, team 1: starters 10.00, score 13']);
 });
 
 test('trade dates read like Yahoo shows them', () => {

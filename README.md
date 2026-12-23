@@ -203,7 +203,7 @@ yourname.duckdns.org {
 
 To rebuild there: `git pull && SITE_OUT=/srv/hall-of-fame npm run site`.
 
-To refresh it every week without touching it, [`scripts/refresh.sh`](scripts/refresh.sh) pulls the code, collects the newest Yahoo season through the API and rebuilds. Its first lines show the cron entry.
+To refresh it every week without touching it, [`scripts/refresh.sh`](scripts/refresh.sh) pulls the code, collects the newest Yahoo season through the API and rebuilds. Its first lines show the cron entry. If Yahoo's data looks wrong or a step fails, it stops with an error and the page stays as it was.
 
 ## Development
 
