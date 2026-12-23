@@ -77,3 +77,22 @@ test('rivalry group: best record in games among the group wins the season, point
   assert.deepEqual(b.allTime.map((r) => [r.manager, r.titles, `${r.wins}-${r.losses}-${r.ties}`]), [['Cat', [2024], '1-1-0'], ['Ann', [], '2-1-1'], ['Bob', [], '1-2-1']]);
   assert.deepEqual(rivalryGroup(h, ['Ann', 'Dan', 'Zed']).seasons.map((s) => s.year), [2024]); // only seasons where two of them met
 });
+
+test('a season is complete only once its last scheduled week is final', () => {
+  const week = (w) => ({ week: w, games: [g(1, 100 + w, 2, 90)] });
+  const s = { year: 2024, playoffStart: 3, playoffTeams: 4, teams: seasons[0].teams, weeks: [1, 2, 3, 4].map(week) };
+  const status = (x) => { const [r] = buildHistory([x]).seasons; return [r.complete, r.champion?.manager ?? null, r.games.map((y) => y.week)]; };
+  assert.deepEqual(status({ ...s, finalThrough: 4 }), [true, 'Ann', [1, 2, 3, 4]]);
+  // The title game is being played: its partial score doesn't count and nobody is champion yet.
+  assert.deepEqual(status({ ...s, finalThrough: 3 }), [false, null, [1, 2, 3]]);
+  // Only the weeks played so far are listed: two playoff rounds for four teams end in week 4.
+  assert.deepEqual(status({ ...s, weeks: s.weeks.slice(0, 3), finalThrough: 3 }), [false, null, [1, 2, 3]]);
+  // Without finalThrough (older collections), a scored last week still finishes the season.
+  assert.equal(status(s)[0], true);
+});
+
+test('best regular seasons go by win percentage, then points', () => {
+  const row = (year, wins, losses, ties, pf) => ({ year, playoffStart: 2, teams: [{ ...team(1, `M${year}`, 1, wins, losses, pf, 0), ties }], weeks: [{ week: 1, games: [] }, { week: 2, games: [g(1, 1, 1, 0)] }] });
+  const h = buildHistory([row(2021, 10, 4, 0, 1700), row(2022, 10, 3, 0, 1600), row(2023, 9, 3, 2, 1500), row(2024, 10, 4, 0, 1800)]);
+  assert.deepEqual(h.records.bestRecords.map((t) => t.year), [2022, 2024, 2021, 2023]); // .769, then three at .714 by points
+});

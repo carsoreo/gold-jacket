@@ -1,7 +1,7 @@
 // Trade history for the Hall of Fame site.
 // trades = { [year]: [{ date, sides: [{ team, players: [[name, pos]], picks: ['Round 4 (from X)'] }] }] }
 // Each side lists what that team received. A trade is judged by the points its players scored in the
-// receiving team's starting lineup for the rest of that season; draft picks are listed but not scored.
+// receiving team's starting lineup for the rest of that season (weeks it had no game don't count); draft picks are listed but not scored.
 // Each side of a scored trade gets a letter grade for how far ahead or behind it came out, against the league's usual gap.
 import { lineupRows, gradeFor } from './players.js';
 
@@ -36,7 +36,7 @@ export function tradeStats(history, lineups, trades, top = 10) {
       const sides = t.sides.map((side) => ({
         manager: byId[side.team]?.manager ?? '?',
         players: side.players.map(([n, pos]) => {
-          const after = (byKey[`${s.year}|${side.team}|${clean(n)}`] ?? []).filter((r) => r.week >= week && r.started);
+          const after = (byKey[`${s.year}|${side.team}|${clean(n)}`] ?? []).filter((r) => r.week >= week && r.started && r.played);
           return { name: clean(n), pos, points: round2(after.reduce((a, r) => a + r.points, 0)) };
         }),
         picks: side.picks,

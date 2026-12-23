@@ -54,3 +54,11 @@ test('each side of a scored trade gets a grade, and so does each manager', () =>
   assert.deepEqual(t.trades[0].sides.map((s) => s.grade), ['F', 'A']); // the only trade: one full gap behind and ahead
   assert.deepEqual(t.managers.map((m) => [m.manager, m.grade]), [['Bob', 'A'], ['Ann', 'F']]);
 });
+
+test('points from a week the receiving team had no game are not counted', () => {
+  const four = { ...season, teams: [...season.teams, team(3, 'Cy', 3), team(4, 'Di', 4)],
+    weeks: [1, 2, 3, 4].map((week) => ({ week, games: [[{ team: 1, points: 100 }, { team: 2, points: 90 }], ...(week < 4 ? [[{ team: 3, points: 80 }, { team: 4, points: 70 }]] : [])] })) };
+  const lu = { 2024: [3, 4].flatMap((w) => [{ w, t: 3, p: [[1, 'Runner', 'RB', 10]] }, { w, t: 4, p: [[2, 'Catcher', 'WR', 5]] }]) };
+  const swap = { 2024: [{ date: 'Sep 17, 9:00 am', sides: [{ team: 3, players: [['Runner', 'RB']], picks: [] }, { team: 4, players: [['Catcher', 'WR']], picks: [] }] }] };
+  assert.deepEqual(tradeStats(buildHistory([four]), lu, swap).trades[0].sides.map((s) => s.points), [10, 5]); // week 3 only
+});

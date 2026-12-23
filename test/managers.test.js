@@ -47,3 +47,10 @@ test('lineup accuracy: share of the best lineup, the player who should have star
   assert.equal(a.managers[0].manager, 'Bob'); // perfect both weeks
   assert.equal(a.benchLosses.length, 1);
 });
+
+test('a player who can start in two places goes where the lineup scores most', () => {
+  // Hybrid is a TE who was started at QB. Taking the QB slot would bench the real QB for a weaker TE.
+  const p = (name, pos, points, slot = 'BN') => ({ name, pos, points, slot });
+  const picked = bestLineup(['QB', 'TE'], [p('Hybrid', 'TE', 25, 'QB'), p('Passer', 'QB', 24), p('Blocker', 'TE', 5, 'TE')]);
+  assert.deepEqual(picked.map((x) => x.name).toSorted(), ['Hybrid', 'Passer']);
+});

@@ -153,7 +153,11 @@ Anyone left out shows up as a separate manager. The same file also merges a nick
 - **Draft value:** where a player was taken at his position versus where he finished at it. "Claimed WR49, finished WR4" is +45. Keepers count as taken before the draft.
 - **Draft grades:** each pick is compared with what picks at that spot at that position have scored in your league (the 12th WR claimed, say). A draft's grade is those differences added up, measured against every draft in league history, so a strong year can have several A's and a weak one none. Keepers aren't graded.
 - **Playoff brackets** are worked out backwards from the final standings: the last week's game between 1st and 2nd, then the game each side won to get there. A season where that doesn't add up (two-week rounds, say) shows no bracket.
-- **Trade winners** are the side whose new players scored more for them over the rest of that season. Draft picks are listed but not scored.
+- **Trade winners** are the side whose new players scored more for them over the rest of that season. Draft picks are listed but not scored. Weeks the team had no game don't count.
+- **Waiver pickups** count the points a player started for the team that added him until it dropped or traded him. Drops count what he then started elsewhere. Weeks a team had no game don't count.
+- **Manager efficiency** is the points your starters scored against the best lineup the roster could have set that week.
+- **Best regular seasons** go by win percentage (a tie is half a win), then points.
+- **Champions and awards** appear once the season's last playoff week is final.
 - **Keepers** come from the platform: Sleeper always marks them, and Yahoo marks them with an icon on its draft results. For a Yahoo season with no marks at all, the site guesses from the league's other seasons: late-round picks of players the manager ended the year before with, up to the usual number per team.
 
 ### Rivalry groups
