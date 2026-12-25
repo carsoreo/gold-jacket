@@ -28,7 +28,8 @@ export function buildHistory(rawSeasons, aliases = {}) {
     return {
       year: s.year, platform: s.platform ?? 'yahoo', type: s.type, bestBall: !!s.bestBall, median: !!s.median, keepersKnown: !!s.keepersKnown, complete, playoffStart, endWeek, teams, games,
       champion: complete ? teams.find((t) => t.rank === 1) : null,
-      draft: (s.draft ?? []).map((d) => ({ ...d, player: draftName(d.player), manager: byId[d.team]?.manager, teamName: byId[d.team]?.name })),
+      auction: !!s.auction, ...Object.fromEntries(['draft', 'rookieDraft'].filter((k) => s[k] || k === 'draft')
+        .map((k) => [k, (s[k] ?? []).map((d) => ({ ...d, player: draftName(d.player), manager: byId[d.team]?.manager, teamName: byId[d.team]?.name }))])),
     };
   });
   return { seasons, managers: managerTable(seasons), records: recordBook(seasons), awards: seasons.filter((s) => s.complete).map(seasonAwards) };

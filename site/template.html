@@ -749,7 +749,7 @@ draw.trades = () => {
   // Values are estimates, so whole numbers. A pick reads "2027 early 3rd (from Team) 21", with who it became once drafted.
   const whole = (n) => String(Math.round(n)), signedWhole = (n) => signed(Math.round(n), whole(n));
   const pickName = (k) => {
-    const m = /^(?:(\d{4}) )?Round (\d+)(.*)$/.exec(k.label);
+    const m = /^(?:(\d{4}) )?(?:Rookie )?Round (\d+)(.*)$/.exec(k.label);
     if (m && k.spot) return `${k.spot}</b>${esc(m[3])}`; // used: its place in the draft, like 1.03
     return m ? `${k.year} ${k.third ? `${k.third} ` : ''}${ord(Number(m[2]))}</b>${esc(m[3])}` : `${esc(k.label)}</b>`;
   };
@@ -901,9 +901,13 @@ function managerDraft(s, g, who) {
     const graded = !g ? '' : `<td class="r" data-v="${real ? p.value : ''}">${!p ? '' : p.keeper ? '<span class="dim">kept</span>' : p.value === best ? flag(signedWorth(p.value)) : signedWorth(p.value)}</td><td class="r">${p ? worthPts(p.points) : ''}</td><td class="r">${real ? worthPts(p.expected) : ''}</td><td>${p?.pos && p.pos !== 'UNK' ? esc(p.pos) : ''}</td>`;
     return `<tr><td class="name" data-v="${esc(d[2])}">${esc(d[2])}${(p ? p.keeper : d[4]) ? '<span class="po">Keeper</span>' : ''}</td><td class="r">${d[0]}</td>${graded}<td class="r">${n}</td></tr>`;
   });
-  return head + table([['Player'], ['Round', 'r', 'asc'], ...(g ? [['Value', 'r'], [DYNASTY ? 'Worth' : 'Pts', 'r'], ['Expected', 'r'], ['Pos']] : []), ['Overall', 'r', 'asc']], rows, 'picks', [1, 'ascending']) +
+  const also = (s.rookies ?? []).filter((d) => d[3] === who).map((d) => `${esc(d[2])} (${d[0]}.${String(d[1]).padStart(2, '0')})`);
+  return head + (also.length ? `<p class="note">In the rookie draft: ${andList(also)}.</p>` : '') + table([['Player'], ['Round', 'r', 'asc'], ...(g ? [['Value', 'r'], [DYNASTY ? 'Worth' : 'Pts', 'r'], ['Expected', 'r'], ['Pos']] : []), ['Overall', 'r', 'asc']], rows, 'picks', [1, 'ascending']) +
     `<p class="note">${!g ? s.complete ? '' : 'Points and grades come once the season is over.' : DYNASTY ? `${CAREER} Expected is what that spot in this draft is usually worth.` : `Expected is what picks at that spot at that position have scored in this league, on average.${KEEPERS ? " Keepers aren't graded." : ''}`}</p>`;
 }
+// A rookie draft held beside a dynasty's startup: its picks, round by round.
+const plainBoard = (picks) => table([['Rd'], ...Array.from({ length: Math.max(...picks.map((d) => d[1])) }, (_, i) => [`Pick ${i + 1}`])],
+  [...new Set(picks.map((d) => d[0]))].map((r) => `<tr><th scope="row">${r}</th>${picks.filter((d) => d[0] === r).map((d) => `<td><b>${esc(d[2])}</b><small>${esc(d[3])}</small></td>`).join('')}</tr>`), 'draft');
 function draft(year, who) {
   const s = D.seasons.find((x) => x.year === year), g = P?.drafts.bySeason[year];
   if (!s.draft.length) { $('#draft').innerHTML = '<p class="note">No draft results for this season.</p>'; return; }
@@ -914,8 +918,10 @@ function draft(year, who) {
   const ofPick = (r) => [signed(r.surplus), byManager(r), DYNASTY ? `pick ${draftedAt(r)} · worth ${Math.round(r.points)}, ${Math.round(r.expected)} expected` : range(r)];
   const grades = g ? `<h2>Draft grades</h2><p class="note">${DYNASTY ? `What each manager's picks are worth above what those spots usually are, added up. ${CAREER}` : `Points each manager's picks scored above what those draft spots usually score in this league, added up. Graded against every draft since ${since}.${KEEPERS ? " Keepers don't count." : ''}`}</p><dl class="awards grades">${g.teams.map((t, i) => `<div class="award${i === 0 ? ' top' : ''}"><dt>${t.grade}</dt><dd><button type="button" class="link" data-who="${esc(t.manager)}">${esc(t.manager)}</button> <small>${signedWorth(t.value)} pts</small></dd></div>`).join('')}</dl>
     <div class="board">${list('Best value', g.steals.map(ofPick), DYNASTY ? 'Value above what the spot is worth.' : 'Spots climbed at the position.', '', false)}${list('Worst value', g.busts.map(ofPick), DYNASTY ? 'Value below what the spot is worth.' : 'Rounds 1 to 3: spots dropped at the position.', '', false)}</div>` : '';
-  $('#draft').innerHTML = `${grades}${g ? `<h2>${g.kind ? `${g.kind === 'startup' ? 'Startup' : 'Rookie'} draft` : 'Draft'} board</h2>` : ''}${anyKept ? '<p class="note">K marks a keeper.</p>' : ''}` + table([['Rd'], ...Array.from({ length: perRound }, (_, i) => [`Pick ${i + 1}`])], Array.from({ length: rounds }, (_, r) =>
-    `<tr><th scope="row">${r + 1}</th>${s.draft.map((d, i) => [d, i + 1]).filter(([d]) => d[0] === r + 1).map(([d, n]) => `<td><b>${esc(d[2])}</b><small>${esc(d[3])}${g ? ` · ${worthPts(g.points[n])}` : ''}${kept(d, n) ? '<span class="po" title="Keeper">K<span class="sr">eeper</span></span>' : ''}</small></td>`).join('')}</tr>`), 'draft');
+  const bids = s.auction ? '<p class="note">An auction, so players are in order of price.</p>' : '';
+  const rookies = !s.rookies ? '' : `<h2>Rookie draft board</h2>` + plainBoard(s.rookies);
+  $('#draft').innerHTML = `${grades}${g ? `<h2>${g.kind ? `${g.kind === 'startup' ? 'Startup' : 'Rookie'} draft` : 'Draft'} board</h2>` : ''}${bids}${anyKept ? '<p class="note">K marks a keeper.</p>' : ''}` + table([['Rd'], ...Array.from({ length: perRound }, (_, i) => [`Pick ${i + 1}`])], Array.from({ length: rounds }, (_, r) =>
+    `<tr><th scope="row">${r + 1}</th>${s.draft.map((d, i) => [d, i + 1]).filter(([d]) => d[0] === r + 1).map(([d, n]) => `<td><b>${esc(d[2])}</b><small>${esc(d[3])}${d[5] != null ? ` · $${d[5]}` : ''}${g ? ` · ${worthPts(g.points[n])}` : ''}${kept(d, n) ? '<span class="po" title="Keeper">K<span class="sr">eeper</span></span>' : ''}</small></td>`).join('')}</tr>`), 'draft') + rookies;
   settle($('#draft'), `${year} draft board`);
 }
 $('#p-drafts').innerHTML = `<div class="picker two"><h2>Draft</h2><select id="dy" aria-label="Draft season">${options(years)}</select><select id="dm" aria-label="Manager"></select>${copyButton()}</div><div id="draft"></div>`;

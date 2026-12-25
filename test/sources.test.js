@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseSeasons, pickByYear, inRange, applyKeeperFixes } from '../src/sources.js';
+import { chooseSeasons, pickByYear, inRange, applyKeeperFixes, newestPlatform } from '../src/sources.js';
 import { buildHistory } from '../src/history.js';
 
 const season = (year, tag) => ({ year, tag });
@@ -60,4 +60,14 @@ test('keepers.json marks picks by name, however the platform spells them, and re
   assert.deepEqual(picks.map((d) => !!d.keeper), [true, true, true, false]);
   assert.deepEqual(missing, ['2019 Sam LaPorta', '2024 Nobody']);
   assert.deepEqual(applyKeeperFixes(seasons), []);
+});
+
+test('the platform to refresh from is the one the league is on now', () => {
+  const y = (...years) => years.map((year) => ({ year }));
+  assert.equal(newestPlatform({}), 'yahoo');
+  assert.equal(newestPlatform({}, { sleeper: { league: '1' } }), 'sleeper');
+  assert.equal(newestPlatform({ yahoo: y(2025) }, { yahoo: { through: 2025 } }), 'yahoo'); // nothing from Sleeper yet
+  assert.equal(newestPlatform({ yahoo: y(2025), sleeper: y(2024) }, { sleeper: { through: 2024 } }), 'yahoo');
+  assert.equal(newestPlatform({ yahoo: y(2025, 2026), sleeper: y(2026) }, { yahoo: { through: 2025 } }), 'sleeper');
+  assert.equal(newestPlatform({ yahoo: y(2025), sleeper: y(2026) }), 'sleeper');
 });

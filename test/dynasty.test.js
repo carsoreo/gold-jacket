@@ -16,6 +16,7 @@ test('the league type: said outright, else by Sleeper, else by the keeper marks'
   assert.equal(leagueType([s(undefined, true), s(undefined)]), 'keeper'); // Yahoo: the newest season can come unmarked
   assert.equal(leagueType([s(undefined, true), s(undefined), s(undefined)]), 'redraft');
   assert.equal(leagueType([]), 'redraft');
+  assert.equal(leagueType([s(undefined, true), s(undefined), { draft: [] }]), 'keeper'); // a new season waiting for its draft
 });
 
 const HEAD = '"player","pos","team","ecr_1qb","ecr_2qb","scrape_date"';
@@ -111,4 +112,37 @@ test('without the market, a dynasty league still gets trades of players graded, 
   assert.equal(T.pickValues, null);
   assert.deepEqual(T.trades.map((t) => t.graded), [false, false, false, true]);
   assert.deepEqual(playerStats(h, lineups, 10, {}, { type: 'dynasty', values: null }).drafts, { bySeason: {}, drafters: [], steals: [], busts: [] });
+});
+
+const pickIn = (seasons, year, label, team = 4, extra = {}) => tradeStats(buildHistory(seasons), lineups, { [year]: [{ date: 'Sep 15, 9:00 am', sides: [{ team: team === 1 ? 2 : 1, players: [], picks: [label] }, { team, players: [['Vet z', 'WR']], picks: [] }] }] }, { type: 'dynasty', values, ...extra }).trades[0].sides[0].picks[0];
+
+test('a pick from a manager who left counts by where his old team stands now', () => {
+  assert.equal(pickIn(raw, 2025, '2027 Round 1').third, pickIn(raw, 2026, '2027 Round 1').third); // Dan's in 2025, Eve's in 2026
+  assert.ok(pickIn(raw, 2025, '2027 Round 1').third);
+});
+
+test('players a Yahoo dynasty lists as kept are not part of the rookie draft', () => {
+  const h = structuredClone(raw), s = h[1];
+  s.weeks = games(4); delete s.finalThrough;
+  s.draft = [...names.map((player, i) => ({ round: Math.floor(i / N) + 1, pick: (i % N) + 1, player, team: (i % N) + 1, keeper: true })), ...s.draft.map(({ from, ...d }) => ({ ...d, round: d.round + 11 }))];
+  const D = playerStats(buildHistory(h), lineups, 10, {}, { type: 'dynasty', values }).drafts.bySeason[2026];
+  assert.equal(D.kind, 'rookie');
+  assert.equal(D.keepers.length, 44);
+  assert.ok([...D.steals, ...D.busts].every((p) => p.player.startsWith('Rook')));
+});
+
+test("a rookie draft beside the startup has its own spots and prices", () => {
+  const h = structuredClone(raw);
+  h[0].rookieDraft = rookies.map((_, i) => ({ round: Math.floor(i / N) + 1, pick: (i % N) + 1, player: `New ${i}`, team: 1, from: N - (i % N) }));
+  const rookie = pickIn(h, 2025, '2025 Rookie Round 2'), startup = pickIn(h, 2025, '2025 Round 2');
+  assert.deepEqual([rookie.spot, rookie.became], ['2.01', 'New 4']);
+  assert.deepEqual([startup.spot, startup.became], ['2.01', 'Vet e']);
+  assert.ok(startup.value > rookie.value);
+});
+
+test('the pick table is for the next draft', () => {
+  const year = (seasons) => tradeStats(buildHistory(seasons), lineups, trades, { type: 'dynasty', values }).pickValues.year;
+  assert.equal(year(raw), 2027);
+  assert.equal(year(raw.map((s) => ({ ...s, draft: [] }))), 2027); // drafted somewhere else, and already playing
+  assert.equal(year([...raw, { ...raw[1], year: 2027, draft: [], weeks: games(0) }]), 2027); // set up, not drafted yet
 });

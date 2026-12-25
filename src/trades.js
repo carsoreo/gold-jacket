@@ -69,9 +69,9 @@ export function tradeStats(history, lineups, trades, { top = 10, positions = {},
         });
         // "Round 4 (from X)" is the next draft's; a year in front ("2028 Round 4") says otherwise.
         const picks = side.picks.map((label) => {
-          const m = /^(?:(\d{4}) )?Round (\d+)(?: \(from (.*)\))?$/.exec(label);
+          const m = /^(?:(\d{4}) )?(Rookie )?Round (\d+)(?: \(from (.*)\))?$/.exec(label);
           const year = m && Number(m[1] ?? s.year + 1);
-          const v = m && worth.pick(year, Number(m[2]), m[3] ? byName[clean(m[3])] : sender);
+          const v = m && worth.pick(year, Number(m[3]), m[4] ? byName[clean(m[4])] : sender, !!m[2]);
           return { label, year, third: v?.third ?? null, spot: v?.spot ?? null, became: v?.became ?? null, value: v ? round2(v.value) : null };
         });
         return { manager: byId[side.team]?.manager ?? '?', players, picks, value: round2([...players, ...picks].reduce((a, x) => a + (x.value ?? 0), 0)) };

@@ -60,6 +60,8 @@ test('Sleeper trades list players and picks for each side', () => {
   const spring = (y) => toTrades({ league: { season: '2027' }, rosters, users, transactions: { 1: [{ ...transactions[1][0], status_updated: Date.UTC(y, 2, 3, 16) }] } }, players)[0].date;
   assert.match(spring(2027), /^Mar 3, /); // before the season
   assert.match(spring(2028), /^Mar 3 2028, /); // after it
+  const august = toTrades({ league: { season: '2027' }, rosters, users, transactions: { 1: [{ ...transactions[1][0], status_updated: Date.UTC(2028, 7, 5, 16) }] } }, players)[0].date;
+  assert.match(august, /^Aug 5 2028, /); // the old league, a year on
 });
 
 test('the season ends later when playoff rounds take two weeks', () => {
@@ -95,6 +97,19 @@ test("moves from before the draft don't count, except before a dynasty's rookie 
   const transactions = { 1: [{ type: 'free_agent', status: 'complete', status_updated: 100, roster_ids: [1], adds: null, drops: { 10: 1 } }] };
   const count = (type, rounds) => toMoves({ league: { ...league, settings: { type } }, transactions, draft: { last_picked: 200, settings: { rounds } } }, players).length;
   assert.deepEqual([count(0, 15), count(1, 15), count(2, 25), count(2, 4)], [0, 0, 0, 1]);
+});
+
+test('an auction goes by price', () => {
+  const s = toSeason({ league, users, rosters, matchups, bracket, complete: true, draft: { type: 'auction', settings: { teams: 2 }, slot_to_roster_id: { 1: 1, 2: 2 } },
+    picks: picks.map((p, i) => ({ ...p, draft_slot: i + 1, metadata: { amount: String([3, 41][i]) } })) }, players);
+  assert.deepEqual(s.draft.map((d) => [d.round, d.pick, d.player, d.cost, d.from]), [[1, 1, 'Puka Nacua', 41, undefined], [1, 2, 'Bijan Robinson', 3, undefined]]);
+  assert.equal(s.auction, true);
+});
+
+test("after a startup, that year's picks are for its separate rookie draft", () => {
+  const at = (ms) => ({ type: 'trade', status: 'complete', status_updated: ms, roster_ids: [1, 2], adds: { 10: 2 }, draft_picks: [{ season: '2027', round: 2, roster_id: 2, previous_owner_id: 2, owner_id: 1 }] });
+  const labels = toTrades({ league, rosters, users, transactions: { 1: [at(300), at(100)] }, split: 200 }, players).map((t) => t.sides[0].picks[0]);
+  assert.deepEqual(labels, ['2027 Rookie Round 2', '2027 Round 2']);
 });
 
 test('waiver budget in a trade is listed for the side that got it', () => {

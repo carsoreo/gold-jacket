@@ -90,15 +90,17 @@ function dynastyDrafts(history, rows, top, posOf, values) {
   for (const s of worth.price ? history.seasons : []) {
     if (!s.complete || !s.draft.length || !rows.some((r) => r.year === s.year)) continue;
     const kind = isStartup(s) ? 'startup' : 'rookie';
-    const picks = s.draft.map((d, i) => {
+    let taken = 0; // Yahoo can list the players a dynasty team kept as picks: they were never up for grabs
+    const all = s.draft.map((d, i) => {
       const v = worth.player(s.year, d.player, 0);
-      return { year: s.year, kind, overall: i + 1, round: d.round, pick: d.pick, player: name(d.player), manager: d.manager, pos: posOf(name(d.player)), keeper: false, points: round2(v.now + v.later), price: worth.price(s.year, i + 1) };
+      return { year: s.year, kind, overall: i + 1, round: d.round, pick: d.pick, player: name(d.player), manager: d.manager, pos: posOf(name(d.player)), keeper: !!d.keeper, points: round2(v.now + v.later), price: d.keeper ? 0 : worth.price(s.year, ++taken) };
     });
+    const picks = all.filter((p) => !p.keeper);
     const scale = picks.reduce((a, p) => a + p.points, 0) / picks.reduce((a, p) => a + p.price, 0);
     for (const p of picks) { p.expected = round2(p.price * scale); p.value = round2(p.points - p.expected); p.surplus = Math.round(p.value); delete p.price; }
     const teams = Object.values(Object.groupBy(picks, (p) => p.manager)).map((g) => ({ year: s.year, kind, manager: g[0].manager, value: round2(g.reduce((a, p) => a + p.value, 0)), points: round2(g.reduce((a, p) => a + p.points, 0)) }));
     drafts.push(...teams);
-    bySeason[s.year] = { kind, points: Object.fromEntries(picks.map((p) => [p.overall, p.points])), keepers: [], teams, picks,
+    bySeason[s.year] = { kind, points: Object.fromEntries(all.map((p) => [p.overall, p.points])), keepers: all.filter((p) => p.keeper).map((p) => p.overall), teams, picks: all,
       steals: picks.toSorted((a, b) => b.value - a.value).slice(0, 5), busts: picks.toSorted((a, b) => a.value - b.value).slice(0, 5) };
   }
   for (const group of Object.values(Object.groupBy(drafts, (t) => t.kind))) {

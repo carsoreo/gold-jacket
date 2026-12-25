@@ -11,8 +11,8 @@ export function leagueType(seasons, said) {
   if (TYPES.includes(given)) return given;
   const newest = seasons.at(-1);
   if (newest?.type === 'dynasty') return 'dynasty';
-  return newest?.type === 'keeper' || seasons.slice(-2).some((s) => s.draft?.some((d) => d.keeper)) ? 'keeper' : 'redraft';
+  return newest?.type === 'keeper' || seasons.filter((s) => s.draft?.length).slice(-2).some((s) => s.draft.some((d) => d.keeper)) ? 'keeper' : 'redraft';
 }
 
 // A dynasty league's first draft, when teams are built from everyone. The ones after it are a few rounds of rookies.
-export const isStartup = (season) => season.draft.length > season.teams.length * 10;
+export const isStartup = (season) => season.draft.filter((d) => !d.keeper).length > season.teams.length * 10;

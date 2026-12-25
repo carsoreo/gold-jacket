@@ -64,6 +64,7 @@ const groups = (config.rivalryGroups ?? []).filter((g) => {
   console.warn(`league.json rivalry group "${g.title}": needs two or more managers from the site${unknown.length ? `; no manager named ${unknown.join(', ')}` : ''}`);
 });
 const league = process.env.LEAGUE_NAME ?? config.name ?? (seasons.findLast((s) => s.leagueName)?.leagueName.replace(/^20\d\d\s+(?=\S)|(?<=\S)\s+20\d\d$/, '') || 'Our League'); // "2025 Dads" is every season's page
+const ofDraft = (d) => [d.round, d.pick, d.player, d.manager, d.keeper ? 1 : 0, ...(d.cost != null ? [d.cost] : [])];
 const live = h.seasons.findLast((s) => !s.complete && s.games.length);
 const data = {
   league, type, built: new Date().toISOString(), // shown in the reader's own time zone
@@ -73,7 +74,7 @@ const data = {
   managers: h.managers, records: h.records, awards: h.awards, rivalries, players, trades, waivers,
   luck: luckIndex(h), accuracy: lineupAccuracy(h, lineups, positions),
   rivalryGroups: groups.map((g) => ({ title: g.title, ...rivalryGroup(h, g.managers) })),
-  seasons: h.seasons.map((s) => ({ year: s.year, complete: s.complete, champion: s.champion?.manager, teams: s.teams, bracket: bracket(s), draft: s.draft.map((d) => [d.round, d.pick, d.player, d.manager, d.keeper ? 1 : 0]) })),
+  seasons: h.seasons.map((s) => ({ year: s.year, complete: s.complete, champion: s.champion?.manager, teams: s.teams, bracket: bracket(s), draft: s.draft.map(ofDraft), ...(s.auction ? { auction: true } : {}), ...(s.rookieDraft ? { rookies: s.rookieDraft.map(ofDraft) } : {}) })),
 };
 
 // The site's address, for the tags that need an absolute one.

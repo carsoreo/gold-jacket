@@ -185,6 +185,7 @@ Anyone left out shows up as a separate manager. The same file also merges a nick
 
 - **Draft value:** where a player was taken at his position versus where he finished at it. "Claimed WR49, finished WR4" is +45. Keepers count as taken before the draft.
 - **Draft grades:** each pick is compared with what picks at that spot at that position have scored in your league (the 12th WR claimed, say). A draft's grade is those differences added up, measured against every draft in league history, so a strong year can have several A's and a weak one none. Keepers aren't graded. Dynasty drafts are graded [another way](#dynasty-leagues).
+- **Auctions** on Sleeper have no draft order, so players are listed and graded by price, the most expensive first.
 - **Playoff brackets** are worked out backwards from the final standings: the last week's game between 1st and 2nd, then the game each side won to get there. A season where that doesn't add up (two-week rounds, say) shows no bracket.
 - **Trade winners** are the side that got more value in players and draft picks ([how trades are graded](#how-trades-are-graded)).
 - **Waiver pickups** count the points a player started for the team that added him until it dropped or traded him. Drops count what he then started elsewhere. Weeks a team had no game don't count.
@@ -221,7 +222,7 @@ One league's few rookie drafts can't say what a player's career or a rookie pick
 - **A player** counts for every point above a free agent he has scored as a starter since the trade, on any team, plus what his rank today says about the rest of his career.
 - **A pick** counts for the rookie market at that spot: the exact one once it's used, early, mid or late for the next draft, and the middle of the round further out. Trades of picks for picks are graded too.
 - **From ranks to points:** the 320 best-ranked players hold about 5.5 seasons' worth of everything your league's starters score above free agents, shared out along a curve that falls with rank. Both come from checking every ranked player from 2020 to 2026 against what he went on to score. A league that starts two quarterbacks, or a superflex, uses those rankings.
-- **Drafts:** a pick's value is his whole career so far plus today's market value, against what that spot in that draft was worth. Startup and rookie drafts are graded apart, once the season is over.
+- **Drafts:** a pick's value is his whole career so far plus today's market value, against what that spot in that draft was worth. Startup and rookie drafts are graded apart, once the season is over. A rookie draft held beside the startup in a league's first year is shown but not graded.
 
 Grades move as the market does: a trade is judged by what is known today, not on the day. If the values can't be downloaded and there is no copy, trades with players on both sides are graded on points so far, and drafts aren't graded.
 
@@ -280,7 +281,7 @@ To rebuild there: `git pull && SITE_OUT=/srv/hall-of-fame npm run site`.
 
 ### Weekly refresh
 
-A server can keep the page current by itself, from Sleeper or with Yahoo API keys. [`scripts/refresh.sh`](scripts/refresh.sh) pulls the code, copies the league's files to `data/backup/<date>/`, collects the newest results and rebuilds. It collects from Sleeper if you have before, else from Yahoo; set `COLLECT=yahoo` or `COLLECT=sleeper` to choose. If a step fails or the data looks wrong, it stops with an error and the page stays as it was.
+A server can keep the page current by itself, from Sleeper or with Yahoo API keys. [`scripts/refresh.sh`](scripts/refresh.sh) pulls the code, copies the league's files to `data/backup/<date>/`, collects the newest results and rebuilds. It collects from the platform your newest season is on; set `COLLECT=yahoo` or `COLLECT=sleeper` to choose. If a step fails or the data looks wrong, it stops with an error and the page stays as it was.
 
 Run it once by hand to check your setup:
 

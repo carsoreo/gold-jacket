@@ -20,6 +20,16 @@ export function chooseSeasons(data, config = {}) {
   return Object.values(byYear).toSorted((a, b) => a.year - b.year);
 }
 
+// Which platform the league is on now, so which one to refresh from: the one league.json's ranges leave open, else the
+// one with the newest season.
+export function newestPlatform(data, config = {}) {
+  const has = PLATFORMS.filter((p) => data[p]?.length);
+  if (!has.length) return config.sleeper?.league ? 'sleeper' : 'yahoo';
+  const open = has.filter((p) => config[p]?.through == null);
+  if (has.length > 1 && open.length === 1) return open[0];
+  return chooseSeasons(data, config).at(-1)?.platform ?? has[0];
+}
+
 // Lineups or trades for the chosen seasons, each year from the same platform as its season.
 export function pickByYear(seasons, data) {
   return Object.fromEntries(seasons.map((s) => [s.year, data[s.platform]?.[s.year]]).filter(([, v]) => v?.length));
