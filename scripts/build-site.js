@@ -13,19 +13,21 @@ import { playerStats, nameOnly } from '../src/players.js';
 import { tradeStats, addExtraPicks } from '../src/trades.js';
 import { waiverStats } from '../src/waivers.js';
 import { luckIndex, lineupAccuracy } from '../src/managers.js';
+import { Problem, readJson as read } from '../src/cli.js';
 import { sleeperPlayers } from '../src/sleeper-players.js';
 import { dynastyValues } from '../src/dynasty-values.js';
 import { leagueType, TYPES } from '../src/league-type.js';
 import { chooseSeasons, pickByYear, applyKeeperFixes } from '../src/sources.js';
 
-const read = (f, fallback) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : fallback);
 const out = process.env.SITE_OUT ?? 'data/site';
 
 // Seasons can come from Yahoo, Sleeper or both (a league that changed platforms); data/league.json says which
 // platform covers which years (see src/sources.js). Lineups and trades follow the platform of their season.
 const config = read('data/league.json', {});
-const seasons = chooseSeasons({ yahoo: read('data/yahoo-history.json', []), sleeper: read('data/sleeper-history.json', []) }, config);
-if (!seasons.length) throw new Error('No league data: add data/yahoo-history.json or run `npm run sleeper -- <league id>`');
+const collected = { yahoo: read('data/yahoo-history.json', []), sleeper: read('data/sleeper-history.json', []) };
+const seasons = chooseSeasons(collected, config);
+if (!seasons.length) throw new Problem(Object.values(collected).some((s) => s.length) ? 'No seasons to show: "from" and "through" in data/league.json leave out every season in data/'
+  : 'No league data yet: run `npm run sleeper -- <league id>`, or collect a Yahoo league first (see README.md)');
 for (const miss of applyKeeperFixes(seasons, read('data/keepers.json', {}))) console.warn(`keepers.json: no pick named ${miss}`);
 const both = (name) => ({ yahoo: read(`data/yahoo-${name}.json`, {}), sleeper: read(`data/sleeper-${name}.json`, {}) });
 const h = buildHistory(seasons, read('data/managers.json', {}));
@@ -41,8 +43,9 @@ for (const p of Object.values(sleeperList)) {
   if (n) positions[nameOnly(n)] ??= p.position;
 }
 // What kind of league it is; a dynasty league's players and picks are priced by today's dynasty market.
-if (config.type && !TYPES.includes(config.type)) console.warn(`league.json: "type" is ${TYPES.join(', ')}, not "${config.type}"`);
-const type = leagueType(h.seasons, config.type), values = type === 'dynasty' && Object.keys(lineups).length ? await dynastyValues() : null;
+const type = leagueType(h.seasons, config.type);
+if (config.type && !TYPES.includes(String(config.type).toLowerCase())) console.warn(`league.json: "type" has to be ${TYPES.join(', ').replace(/, (\w+)$/, ' or $1')}, not "${config.type}". Going by the data instead: ${type}.`);
+const values = type === 'dynasty' && Object.keys(lineups).length ? await dynastyValues() : null;
 const players = playerStats(h, lineups, 10, positions, { type, values });
 for (const miss of addExtraPicks(h, tradeData, read('data/extra-picks.json', {}))) console.warn(`extra-picks.json: no single trade matches ${miss}`);
 const trades = tradeStats(h, lineups, tradeData, { positions, drafts: config.drafts, type: type === 'keeper' ? undefined : type, values });

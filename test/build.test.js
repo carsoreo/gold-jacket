@@ -16,11 +16,12 @@ const season = (year, games) => ({
   draft: [{ round: 1, pick: 1, player: 'Kept Guy', team: 1, keeper: true }, { round: 1, pick: 2, player: 'Missed Mark', team: 2 }],
 });
 
-function build(files, env = {}) {
+function build(files, env = {}, raw = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hof-'));
   try {
     fs.mkdirSync(path.join(dir, 'data'));
     for (const [name, json] of Object.entries(files)) fs.writeFileSync(path.join(dir, 'data', name), JSON.stringify(json));
+    for (const [name, text] of Object.entries(raw)) fs.writeFileSync(path.join(dir, 'data', name), text);
     const run = spawnSync(process.execPath, [script], { cwd: dir, env: { ...process.env, SITE_URL: '', ...env }, encoding: 'utf8' });
     if (run.status !== 0) throw new Error(run.stderr);
     const html = fs.readFileSync(path.join(dir, 'data/site/index.html'), 'utf8');
@@ -51,6 +52,15 @@ test('the build writes one page with the league data and a script that parses', 
 test('LEAGUE_NAME overrides the name, and a league with no data fails clearly', () => {
   assert.equal(build({ 'yahoo-history.json': [season(2025, 3)] }, { LEAGUE_NAME: 'Override' }).data.league, 'Override');
   assert.throws(() => build({}), /No league data/);
+  assert.throws(() => build({ 'yahoo-history.json': [season(2025, 3)], 'league.json': { yahoo: { from: 2030 } } }), /leave out every season/);
+});
+
+test('a mistake in a data file is named in one sentence, without a stack trace', () => {
+  const fails = (text) => { try { build({}, {}, { 'league.json': text }); } catch (err) { return err.message; } };
+  assert.match(fails('{\n  "name": "Dads",\n}'), /^data\/league\.json isn't valid JSON.*\n$/);
+  assert.doesNotMatch(fails('{\n  "name": "Dads",\n}'), /\n\s+at /);
+  assert.match(fails(' '), /^data\/league\.json is empty/);
+  assert.match(fails('\uFEFF{}'), /^No league data yet/); // a byte order mark is fine
 });
 
 test("the league's name and type come from Sleeper, and league.json overrides both", () => {
@@ -59,7 +69,7 @@ test("the league's name and type come from Sleeper, and league.json overrides bo
   assert.deepEqual(page([s()]), ['Our League', 'redraft', '']);
   assert.deepEqual(page([s({ leagueName: '2025 Dads', type: 'dynasty' })]), ['Dads', 'dynasty', '']);
   assert.deepEqual(page([s({ leagueName: 'Dads', type: 'dynasty' })], { name: 'Mine', type: 'keeper' }), ['Mine', 'keeper', '']);
-  assert.match(page([s()], { type: 'dynsty' })[2], /"type" is redraft, keeper, dynasty, not "dynsty"/);
+  assert.match(page([s()], { type: 'dynsty' })[2], /"type" has to be redraft, keeper or dynasty, not "dynsty". Going by the data instead: redraft/);
 });
 
 test("text from the data can't break out of the page's script", () => {

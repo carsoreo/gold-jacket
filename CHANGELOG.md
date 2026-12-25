@@ -14,6 +14,7 @@ Versions follow [semantic versioning](https://semver.org).
 - `scripts/refresh.sh` works for Sleeper leagues.
 - The league's name comes from Sleeper when `data/league.json` doesn't give one.
 - **Changed:** Yahoo league numbers go in `data/league.json` (`yahoo.seasons`) instead of `scripts/yahoo.js`, so updates don't overwrite them.
+- Mistakes in a settings file, a league ID or a command get a one-sentence explanation instead of a stack trace. The Sleeper collector won't replace another league's saved seasons unless told to (`--force`).
 - A long manager name no longer breaks a trade's total over two lines.
 
 ## 2.6.0 (2026-12-23)

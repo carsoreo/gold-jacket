@@ -95,11 +95,13 @@ function dateOf(ms, league) {
 }
 
 // Adds and drops in the Yahoo collector's shape, oldest first: [{ date, team, adds: [[name, pos, 'waivers' | 'freeagents']],
-// drops: [[name, pos]] }].
-export function toMoves({ league, transactions }, players) {
+// drops: [[name, pos]] }]. Moves from before the season's draft don't count, since everyone they let go was drafted again.
+// A dynasty's rookie draft starts nothing over, so there they do.
+export function toMoves({ league, transactions, draft }, players) {
+  const rookies = league.settings?.type === 2 && (draft?.settings?.rounds ?? 0) <= 10, since = rookies ? 0 : draft?.last_picked ?? 0;
   const named = (ids, rid) => Object.entries(ids ?? {}).filter(([, r]) => r === rid).map(([id]) => [playerName(players, id), players[id]?.position ?? null]);
   return Object.values(transactions).flat()
-    .filter((t) => (t.type === 'waiver' || t.type === 'free_agent') && t.status === 'complete')
+    .filter((t) => (t.type === 'waiver' || t.type === 'free_agent') && t.status === 'complete' && (t.status_updated ?? t.created) >= since)
     .toSorted((a, b) => (a.status_updated ?? a.created) - (b.status_updated ?? b.created))
     .flatMap((t) => t.roster_ids.map((rid) => ({
       date: dateOf(t.status_updated ?? t.created, league), team: rid,

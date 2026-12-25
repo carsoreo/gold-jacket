@@ -81,9 +81,11 @@ All league data is saved in `data/`, which is never committed.
 npm run sleeper -- <league id>
 ```
 
-The league ID is the number in your league's URL: `sleeper.com/leagues/<league id>`. Any season's will do: earlier and later ones are found automatically. It takes under a minute. Run `npm run sleeper` again any time to pick up new weeks, without the ID, and it moves on to the new season by itself.
+The league ID is the number in your league's URL (pasting the whole URL works too): `sleeper.com/leagues/<league id>`. Any season's will do: earlier and later ones are found automatically. It takes under a minute. Run `npm run sleeper` again any time to pick up new weeks, without the ID, and it moves on to the new season by itself.
 
 ### Yahoo
+
+Yahoo leagues need a folder named `data` in the project for their files (`mkdir data`).
 
 Yahoo only gives fantasy data to approved apps. You can [apply for access](https://sports.yahoo.com/developer/access/), or skip the API and use the [browser scripts](#without-api-access) below.
 
@@ -118,8 +120,8 @@ These scripts read your league's pages in your browser instead:
 | [`yahoo-trades-browser.js`](scripts/yahoo-trades-browser.js) | Trades (for Trades) | ~1 min |
 
 1. **Find your league numbers.** On your Yahoo profile, open **Fantasy → History** and open each season of your league. The number at the end of its URL is that season's league number.
-2. **List your seasons** in the `SEASONS` list at the top of the script.
-3. **Run the script.** Sign in to Yahoo Fantasy, press F12, open **Console**, paste the script and press Enter.
+2. **List your seasons** in the `SEASONS` list at the top of the script. For lineups, also give the weeks in each season, and set `TEAMS` below it to the number of teams in your league.
+3. **Run the script.** Sign in to Yahoo Fantasy, press F12, open **Console**, paste the script and press Enter. The first time, the browser may ask you to type `allow pasting` before it lets you.
 4. **Save the result.** When it finishes, click the button it shows, then paste into the file it names in `data/`.
 
 Tips:

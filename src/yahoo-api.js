@@ -1,6 +1,7 @@
 // Reads a Yahoo season through Yahoo's Fantasy Sports API and turns it into the same shapes the browser scripts
 // (scripts/yahoo-*-browser.js) save: a season for yahoo-history.json, lineup rows for yahoo-lineups.json and trades
 // for yahoo-trades.json, plus adds and drops for yahoo-moves.json. Only final weeks are read. Used by scripts/yahoo.js.
+import { Problem } from './problem.js';
 
 const TOKEN_URL = 'https://api.login.yahoo.com/oauth2/get_token';
 const API = 'https://fantasysports.yahooapis.com/fantasy/v2/';
@@ -37,7 +38,7 @@ export function flatten(x) {
 // and a growing wait when Yahoo throttles (999, 429) or fails (5xx).
 export function yahooClient(env, { fetch = globalThis.fetch, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const missing = ['YAHOO_CLIENT_ID', 'YAHOO_CLIENT_SECRET', 'YAHOO_REFRESH_TOKEN'].filter((k) => !env[k]);
-  if (missing.length) throw new Error(`Missing ${missing.join(', ')} in the environment`);
+  if (missing.length) throw new Problem(`Missing ${missing.join(', ')} in the environment`);
   let token = null;
   const accessToken = async () => {
     if (token && Date.now() < token.expires) return token.value;
@@ -46,7 +47,7 @@ export function yahooClient(env, { fetch = globalThis.fetch, wait = (ms) => new 
       headers: { Authorization: `Basic ${Buffer.from(`${env.YAHOO_CLIENT_ID}:${env.YAHOO_CLIENT_SECRET}`).toString('base64')}`, 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: env.YAHOO_REFRESH_TOKEN, redirect_uri: REDIRECT_URI }),
     });
-    if (!res.ok) throw new Error(`Yahoo token refresh: HTTP ${res.status}`);
+    if (!res.ok) throw new Problem(`Yahoo token refresh: HTTP ${res.status}`);
     const json = await res.json();
     token = { value: json.access_token, expires: Date.now() + (json.expires_in - 60) * 1000 };
     return token.value;
@@ -56,7 +57,7 @@ export function yahooClient(env, { fetch = globalThis.fetch, wait = (ms) => new 
       await wait(1000);
       const res = await fetch(`${API}${path}?format=json`, { headers: { Authorization: `Bearer ${await accessToken()}` } });
       if (res.ok) return flatten((await res.json()).fantasy_content);
-      if (!(res.status === 999 || res.status === 429 || res.status >= 500) || i >= 5) throw new Error(`Yahoo said HTTP ${res.status} for ${path}`);
+      if (!(res.status === 999 || res.status === 429 || res.status >= 500) || i >= 5) throw new Problem(`Yahoo said HTTP ${res.status} for ${path}`);
       console.log(`Yahoo said HTTP ${res.status} for ${path}; waiting ${30 * 2 ** i}s`);
       await wait(30000 * 2 ** i);
     }
@@ -75,7 +76,7 @@ export function tradeDate(seconds) {
 // keeper flags come from it, since the browser read those from pages the API doesn't mirror exactly.
 export async function collectSeason(get, year, leagueId, old = {}) {
   const gameKey = arr((await get(`games;game_codes=nfl;seasons=${year}`)).games)[0]?.game?.game_key;
-  if (!gameKey) throw new Error(`Yahoo has no NFL game for ${year}`);
+  if (!gameKey) throw new Problem(`Yahoo has no NFL game for ${year}`);
   const key = `${gameKey}.l.${leagueId}`;
   const { league } = await get(`league/${key}`);
   const finalThrough = Number(league.is_finished) ? Number(league.end_week) : Number(league.current_week) - 1;

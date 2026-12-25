@@ -1,33 +1,38 @@
 // Collects a Sleeper league's history from Sleeper's public API, following each season back to the one before it, and
 // forward to newer ones when the id is an old season's.
 // Usage: npm run sleeper -- [league id]   (from sleeper.com/leagues/<id>; any season's will do)
-// After the first time the id can be left out: it goes on from the seasons already saved.
+// After the first time the id can be left out: it goes on from the seasons already saved. --force replaces another
+// league's seasons in data/.
 // Writes data/sleeper-history.json, -lineups.json, -trades.json and -moves.json (adds and drops).
 import fs from 'node:fs';
 import { toSeason, toLineups, toTrades, toMoves, lastWeek } from '../src/sleeper.js';
+import { Problem, readJson } from '../src/cli.js';
 import { sleeperPlayers } from '../src/sleeper-players.js';
 
 const API = 'https://api.sleeper.app/v1';
-async function get(path) {
+async function get(path, { missing } = {}) {
   for (let tries = 1; ; tries++) {
     const res = await fetch(API + path).catch((err) => ({ status: err.cause?.code ?? err.message }));
     if (res.ok) return res.json();
-    if (tries === 3 || (res.status >= 400 && res.status < 500 && res.status !== 429)) throw new Error(`Sleeper said ${res.status} for ${path}`);
+    if (res.status === 404 && missing) throw new Problem(missing);
+    if (tries === 3 || (res.status >= 400 && res.status < 500 && res.status !== 429)) throw new Problem(`Sleeper answered ${res.status} for ${path}. Try again later.`);
     await new Promise((r) => setTimeout(r, tries * 2000));
   }
 }
 
 // data/league.json can set the league id and which seasons to keep: { "sleeper": { "league", "from", "through" } }.
-const { sleeper: range = {} } = fs.existsSync('data/league.json') ? JSON.parse(fs.readFileSync('data/league.json', 'utf8')) : {};
-const saved = fs.existsSync('data/sleeper-history.json') ? JSON.parse(fs.readFileSync('data/sleeper-history.json', 'utf8')) : [];
-let start = process.argv[2] ?? range.league ?? saved.toSorted((a, b) => b.year - a.year)[0]?.leagueId;
-if (!start) throw new Error('Usage: npm run sleeper -- <league id>  (or set sleeper.league in data/league.json)');
-if (!/^\d+$/.test(start)) throw new Error(`"${start}" isn't a league id: it's the number in sleeper.com/leagues/<league id>`);
+const { sleeper: range = {} } = readJson('data/league.json', {});
+if (typeof range.league === 'number') throw new Problem('data/league.json: put the Sleeper league id in quotes. It\'s too long for a plain number, so its last digits get lost.');
+const saved = readJson('data/sleeper-history.json', []), force = process.argv.includes('--force');
+const given = process.argv.slice(2).find((a) => a !== '--force') ?? range.league;
+let start = given == null ? saved.toSorted((a, b) => b.year - a.year)[0]?.leagueId : /^(\d+)$|leagues\/(\d+)/.exec(given)?.slice(1).find(Boolean); // the id, or the league's address
+if (!start) throw new Problem(given == null ? 'Which league? npm run sleeper -- <league id>, the number in sleeper.com/leagues/<league id>' : `"${given}" isn't a league id. It's the number in sleeper.com/leagues/<league id>.`);
 
 // Sleeper gives a league a new id every season and only links back. The next one is in its members' league lists.
 async function nextSeason(id) {
-  const { season } = await get(`/league/${id}`) ?? {};
-  if (!season) throw new Error(`Sleeper has no league ${id}`);
+  const none = `Sleeper has no league ${id}. The id is the number in sleeper.com/leagues/<league id>.`;
+  const { season } = await get(`/league/${id}`, { missing: none }) ?? {};
+  if (!season) throw new Problem(none);
   for (const { owner_id: user } of (await get(`/league/${id}/rosters`) ?? []).filter((r) => r.owner_id).slice(0, 4)) {
     const found = (await get(`/user/${user}/leagues/nfl/${Number(season) + 1}`) ?? []).find((l) => l.previous_league_id === id);
     if (found) return found.league_id;
@@ -56,7 +61,7 @@ for (let id = start; id && id !== '0';) {
   files.history.push(season);
   files.lineups[year] = toLineups({ league, matchups }, players);
   files.trades[year] = toTrades({ league, rosters, users, transactions }, players);
-  files.moves[year] = toMoves({ league, transactions }, players);
+  files.moves[year] = toMoves({ league, transactions, draft: done?.draft }, players);
   console.log(`${year}: ${league.name.trim()}, ${rosters.length} teams, ${season.weeks.filter((w) => w.games.length).length} weeks, ${season.draft.length} picks, ${files.trades[year].length} trades, ${files.moves[year].length} adds and drops${complete ? '' : ' (in progress)'}`);
   id = league.previous_league_id;
 }
@@ -64,6 +69,9 @@ for (let id = start; id && id !== '0';) {
 if (!files.history.length) {
   console.log('Nothing to save: no Sleeper seasons in the years data/league.json allows. Existing files were left alone.');
   process.exit(0);
+}
+if (saved.length && !force && !files.history.some((s) => saved.some((x) => x.leagueId === s.leagueId))) {
+  throw new Problem(`data/ holds another league (${saved[0].leagueName ?? saved[0].leagueId}), so nothing was saved. Use a second copy of this folder for this one, or add --force to replace it.`);
 }
 fs.mkdirSync('data', { recursive: true });
 // Written beside the old files first, then swapped in, so a full disk or a crash never leaves half a file.

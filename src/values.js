@@ -99,8 +99,9 @@ export function assetValues(history, rows, posOf, rules = {}, { type, values } =
     }
     return keeperLeague && keepable.has(posOf(name)) ? ahead * v : 0;
   };
-  // The dynasty market, in this league's points: a season's worth is what all its starters scored above free agents.
-  const whole = history.seasons.filter((s) => byYear[s.year]).map((s) => ({ year: s.year, part: s.complete ? 1 : playedIn[s.year] / s.endWeek }));
+  // The dynasty market, in this league's points: a season's worth is what all its starters scored above free agents. In a
+  // league's first season that's from its weeks so far. (The whole playoffs have about one full week's games.)
+  const whole = history.seasons.filter((s) => byYear[s.year]).map((s) => ({ year: s.year, part: s.complete ? 1 : Math.min(1, playedIn[s.year] / s.playoffStart) }));
   const counted = whole.some((w) => w.part === 1) ? whole.filter((w) => w.part === 1) : whole;
   const pool = mean(counted.map(({ year, part }) => [...new Set(byYear[year].map((r) => r.name))].reduce((a, n) => a + seasonValue(year, n), 0) / part));
   const takesQB = (slot) => slot === 'QB' || slot === 'SUPER_FLEX' || (slot.includes('/') && slot.split('/').includes('Q'));

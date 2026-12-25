@@ -7,7 +7,8 @@
 export const TYPES = ['redraft', 'keeper', 'dynasty'];
 
 export function leagueType(seasons, said) {
-  if (TYPES.includes(said)) return said;
+  const given = String(said ?? '').toLowerCase();
+  if (TYPES.includes(given)) return given;
   const newest = seasons.at(-1);
   if (newest?.type === 'dynasty') return 'dynasty';
   return newest?.type === 'keeper' || seasons.slice(-2).some((s) => s.draft?.some((d) => d.keeper)) ? 'keeper' : 'redraft';

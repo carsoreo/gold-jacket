@@ -91,6 +91,12 @@ test('Sleeper adds and drops, oldest first, without failed claims', () => {
   ]);
 });
 
+test("moves from before the draft don't count, except before a dynasty's rookie draft", () => {
+  const transactions = { 1: [{ type: 'free_agent', status: 'complete', status_updated: 100, roster_ids: [1], adds: null, drops: { 10: 1 } }] };
+  const count = (type, rounds) => toMoves({ league: { ...league, settings: { type } }, transactions, draft: { last_picked: 200, settings: { rounds } } }, players).length;
+  assert.deepEqual([count(0, 15), count(1, 15), count(2, 25), count(2, 4)], [0, 0, 0, 1]);
+});
+
 test('waiver budget in a trade is listed for the side that got it', () => {
   const transactions = { 1: [{ type: 'trade', status: 'complete', status_updated: Date.UTC(2027, 9, 1, 16), roster_ids: [1, 2], adds: { 10: 1 }, draft_picks: [], waiver_budget: [{ sender: 1, receiver: 2, amount: 20 }] }] };
   assert.deepEqual(toTrades({ rosters, users, transactions }, players)[0].sides.map((s) => s.picks), [[], ['$20 of waiver budget']]);

@@ -6,15 +6,17 @@
 // A season that has less than the saved one, or numbers that contradict each other, is not saved; --force saves it anyway.
 // Needs YAHOO_CLIENT_ID, YAHOO_CLIENT_SECRET and YAHOO_REFRESH_TOKEN in the environment.
 import fs from 'node:fs';
+import { Problem, readJson as read } from '../src/cli.js';
 import { yahooClient, collectSeason, merge, check, problems } from '../src/yahoo-api.js';
 
 const args = process.argv.slice(2), dry = args.includes('--check'), force = args.includes('--force');
-const years = args.filter((a) => a !== '--check' && a !== '--force').map(Number);
-const read = (f, empty) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : empty);
+const rest = args.filter((a) => a !== '--check' && a !== '--force'), odd = rest.find((a) => !/^\d{4}$/.test(a));
+if (odd) throw new Problem(`"${odd}" isn't a season or an option. Usage: npm run yahoo -- [--check] [--force] [season ...]`);
+const years = rest.map(Number);
 const SEASONS = read('data/league.json', {}).yahoo?.seasons ?? {};
-if (!Object.keys(SEASONS).length) throw new Error('List your seasons in data/league.json first: { "yahoo": { "seasons": { "2025": 123456 } } }, each with its Yahoo league number');
+if (!Object.keys(SEASONS).length) throw new Problem('List your seasons in data/league.json first: { "yahoo": { "seasons": { "2025": 123456 } } }, each with its Yahoo league number');
 if (!years.length) years.push(Math.max(...Object.keys(SEASONS).map(Number)));
-for (const y of years) if (!SEASONS[y]) throw new Error(`No league number for season ${y}; add it to yahoo.seasons in data/league.json`);
+for (const y of years) if (!SEASONS[y]) throw new Problem(`No league number for season ${y}; add it to yahoo.seasons in data/league.json`);
 
 let files = { history: read('data/yahoo-history.json', []), lineups: read('data/yahoo-lineups.json', {}), trades: read('data/yahoo-trades.json', {}), moves: read('data/yahoo-moves.json', {}) };
 const get = yahooClient(process.env);
