@@ -70,4 +70,5 @@ test('the platform to refresh from is the one the league is on now', () => {
   assert.equal(newestPlatform({ yahoo: y(2025), sleeper: y(2024) }, { sleeper: { through: 2024 } }), 'yahoo');
   assert.equal(newestPlatform({ yahoo: y(2025, 2026), sleeper: y(2026) }, { yahoo: { through: 2025 } }), 'sleeper');
   assert.equal(newestPlatform({ yahoo: y(2025), sleeper: y(2026) }), 'sleeper');
+  assert.equal(newestPlatform({ yahoo: y(2026), sleeper: y(2026) }, { yahoo: { through: 2026 }, sleeper: { from: 2027 } }), 'yahoo'); // only a test league there so far
 });

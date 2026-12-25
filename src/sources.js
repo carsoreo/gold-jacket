@@ -23,7 +23,7 @@ export function chooseSeasons(data, config = {}) {
 // Which platform the league is on now, so which one to refresh from: the one league.json's ranges leave open, else the
 // one with the newest season.
 export function newestPlatform(data, config = {}) {
-  const has = PLATFORMS.filter((p) => data[p]?.length);
+  const has = PLATFORMS.filter((p) => data[p]?.some((s) => inRange(config[p], s.year)));
   if (!has.length) return config.sleeper?.league ? 'sleeper' : 'yahoo';
   const open = has.filter((p) => config[p]?.through == null);
   if (has.length > 1 && open.length === 1) return open[0];

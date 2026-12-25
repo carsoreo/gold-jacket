@@ -1,12 +1,14 @@
 // Collects a Sleeper league's history from Sleeper's public API, following each season back to the one before it, and
 // forward to newer ones when the id is an old season's.
 // Usage: npm run sleeper -- [league id]   (from sleeper.com/leagues/<id>; any season's will do)
-// After the first time the id can be left out: it goes on from the seasons already saved. --force replaces another
-// league's seasons in data/.
+// After the first time the id can be left out: it goes on from the seasons already saved. Saved
+// seasons that Sleeper no longer has are kept. It saves nothing when data/ holds another league, or when a season comes
+// back with less than is saved; --force saves anyway.
 // Writes data/sleeper-history.json, -lineups.json, -trades.json and -moves.json (adds and drops).
 import fs from 'node:fs';
 import { toSeason, toLineups, toTrades, toMoves, lastWeek } from '../src/sleeper.js';
 import { Problem, readJson } from '../src/cli.js';
+import { inRange } from '../src/sources.js';
 import { sleeperPlayers } from '../src/sleeper-players.js';
 
 const API = 'https://api.sleeper.app/v1';
@@ -42,20 +44,23 @@ async function nextSeason(id) {
 for (let next; (next = await nextSeason(start)); start = next) console.log(`League ${start} has a newer season: ${next}`);
 
 const players = await sleeperPlayers({ required: true });
+const seen = new Set(); // every season of this league, kept or not
 const files = { history: [], lineups: {}, trades: {}, moves: {} };
 for (let id = start; id && id !== '0';) {
   const league = await get(`/league/${id}`, { optional: true });
-  if (!league?.season) { console.log(`League ${id} is gone from Sleeper, so the history starts after it.`); break; }
+  if (!league?.season) { console.log(`League ${id} is gone from Sleeper, so nothing older can be collected.`); break; }
   const year = Number(league.season);
+  seen.add(id);
   if (range.from != null && year < range.from) { console.log(`${year}: skipped, before sleeper.from (${range.from})`); break; } // the rest are older still
   if (range.through != null && year > range.through) { console.log(`${year}: skipped, after sleeper.through (${range.through})`); id = league.previous_league_id; continue; }
   const weeks = Array.from({ length: lastWeek(league) }, (_, i) => i + 1);
   const byWeek = async (list, what) => Object.fromEntries(await Promise.all(list.map(async (w) => [w, await get(`/league/${id}/${what}/${w}`) ?? []])));
-  const some = async (what) => await get(`/league/${id}/${what}`, { optional: true }) ?? [];
+  const some = async (what) => await get(`/league/${id}/${what}`) ?? [];
   const [users, rosters, bracket, drafts, matchups, transactions] = await Promise.all([
     some('users'), some('rosters'), some('winners_bracket'), some('drafts'),
     byWeek(weeks, 'matchups'), byWeek([0, ...Array.from({ length: 18 }, (_, i) => i + 1)], 'transactions'), // trades go on after the last game
   ]);
+  if (!users.length || !rosters.length) throw new Problem(`Sleeper sent no teams for ${year}, so nothing was saved. Try again later.`);
   // A season can have more than one finished draft. The longest is the one that counts; beside a dynasty's startup, a
   // short one is its rookie draft.
   const [done, second] = (await Promise.all(drafts.filter((d) => d.status === 'complete').map(async (d) => ({ draft: await get(`/draft/${d.draft_id}`), picks: await get(`/draft/${d.draft_id}/picks`) ?? [] }))))
@@ -75,8 +80,24 @@ if (!files.history.length) {
   console.log('Nothing to save: no Sleeper seasons in the years data/league.json allows. Existing files were left alone.');
   process.exit(0);
 }
-if (saved.length && !force && !files.history.some((s) => saved.some((x) => x.leagueId === s.leagueId))) {
+const sameLeague = saved.some((s) => seen.has(s.leagueId));
+if (saved.length && !force && !sameLeague) {
   throw new Problem(`data/ holds another league (${saved[0].leagueName ?? saved[0].leagueId}), so nothing was saved. Use a second copy of this folder for this one, or add --force to replace it.`);
+}
+// What's saved is never lost: a season that shrank stops everything, and one Sleeper no longer has stays as it was.
+if (sameLeague) {
+  const size = (s) => ({ teams: s.teams?.length ?? 0, games: s.weeks?.flatMap((w) => w.games).length ?? 0, 'draft picks': s.draft?.length ?? 0 });
+  const less = files.history.flatMap((s) => {
+    const old = saved.find((x) => x.leagueId === s.leagueId), now = size(s);
+    return old ? Object.entries(size(old)).filter(([what, n]) => now[what] < n).map(([what, n]) => `${s.year} has ${now[what]} ${what}, and ${n} are saved`) : [];
+  });
+  if (less.length && !force) throw new Problem(`Sleeper sent less than before, so nothing was saved (--force saves it anyway):\n  ${less.join('\n  ')}`);
+  for (const old of saved.filter((s) => inRange(range, s.year) && !files.history.some((x) => x.year === s.year))) {
+    files.history.push(old);
+    for (const name of ['lineups', 'trades', 'moves']) files[name][old.year] = readJson(`data/sleeper-${name}.json`, {})[old.year] ?? [];
+    console.log(`${old.year}: kept as saved`);
+  }
+  files.history.sort((a, b) => b.year - a.year);
 }
 fs.mkdirSync('data', { recursive: true });
 // Written beside the old files first, then swapped in, so a full disk or a crash never leaves half a file.

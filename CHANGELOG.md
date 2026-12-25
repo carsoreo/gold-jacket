@@ -2,7 +2,7 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 3.0.0 (2026-12-25)
 
 - Redraft and dynasty leagues work as well as keeper leagues. Sleeper says which kind a league is; `type` in `data/league.json` sets it by hand.
 - Dynasty trades are graded on all a player has scored since, plus today's market value of the rest of his career, from DynastyProcess's open data. Rookie picks go by the same market, and trades of picks for picks are graded. Startup and rookie drafts are graded apart, on careers instead of one season.
@@ -14,7 +14,9 @@ Versions follow [semantic versioning](https://semver.org).
 - `scripts/refresh.sh` works for Sleeper leagues.
 - The league's name comes from Sleeper when `data/league.json` doesn't give one.
 - **Changed:** Yahoo league numbers go in `data/league.json` (`yahoo.seasons`) instead of `scripts/yahoo.js`, so updates don't overwrite them.
-- Mistakes in a settings file, a league ID or a command get a one-sentence explanation instead of a stack trace. The Sleeper collector won't replace another league's saved seasons unless told to (`--force`).
+- Mistakes in a settings file, a league ID or a command get a one-sentence explanation instead of a stack trace.
+- The Sleeper collector never loses saved seasons: it saves nothing when Sleeper sends less than before or the ID is another league's (`--force` saves anyway), and keeps seasons Sleeper has deleted.
+- Sleeper auctions are listed and graded by price.
 - A long manager name no longer breaks a trade's total over two lines.
 
 ## 2.6.0 (2026-12-23)
