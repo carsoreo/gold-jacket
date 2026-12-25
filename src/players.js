@@ -1,5 +1,8 @@
 // Player stats for the Hall of Fame site, from weekly Yahoo lineups:
 // lineups = { [year]: [{ w: week, t: teamId, p: [[playerId, name, slot, points], …] }] }
+import { assetValues } from './values.js';
+import { isStartup } from './league-type.js';
+
 const BENCH = new Set(['BN', 'IR']);
 const name = (n) => n.replace(/[\uE000-\uF8FF]/g, '').replace(/\s+/g, ' ').trim(); // strips Yahoo's icon glyphs
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -7,7 +10,8 @@ const round2 = (n) => Math.round(n * 100) / 100;
 export const gradeFor = (z) => (z >= 1 ? 'A' : z >= 0.35 ? 'B' : z > -0.35 ? 'C' : z > -1 ? 'D' : 'F');
 
 // positions: optional fallback { normalizedName: 'RB' } (from Sleeper's player list) for players who never started.
-export function playerStats(history, lineups, top = 10, positions = {}) {
+// type and values: the kind of league and, for a dynasty league, today's market (see values.js).
+export function playerStats(history, lineups, top = 10, positions = {}, { type, values } = {}) {
   const rows = lineupRows(history, lineups);
   if (!rows.length) return null;
 
@@ -15,8 +19,9 @@ export function playerStats(history, lineups, top = 10, positions = {}) {
   const played = rows.filter((r) => r.played);
   const bestGames = played.filter((r) => r.started).toSorted((a, b) => b.points - a.points).slice(0, top);
 
+  const bestBall = new Set(history.seasons.filter((s) => s.bestBall).map((s) => s.year)); // nobody sets those lineups
   // Bench only: injured reserve can't be started, so it isn't points "left on the bench".
-  const benchWeeks = Object.values(Object.groupBy(played.filter((r) => r.slot === 'BN'), (r) => `${r.year}|${r.week}|${r.team}`))
+  const benchWeeks = Object.values(Object.groupBy(played.filter((r) => r.slot === 'BN' && !bestBall.has(r.year)), (r) => `${r.year}|${r.week}|${r.team}`))
     .map((g) => ({ year: g[0].year, week: g[0].week, manager: g[0].manager, points: round2(g.reduce((a, r) => a + r.points, 0)), best: g.toSorted((a, b) => b.points - a.points)[0] }))
     .toSorted((a, b) => b.points - a.points).slice(0, top);
 
@@ -28,7 +33,8 @@ export function playerStats(history, lineups, top = 10, positions = {}) {
       .toSorted((a, b) => b.points - a.points).slice(0, 3),
   })).toSorted((a, b) => a.manager.localeCompare(b.manager));
 
-  return { bestGames, benchWeeks, mvps, drafts: draftGrades(history, rows, top, positionOf(rows, positions)) };
+  const posOf = positionOf(rows, positions);
+  return { bestGames, benchWeeks, mvps, drafts: type === 'dynasty' ? dynastyDrafts(history, rows, top, posOf, values) : draftGrades(history, rows, top, posOf) };
 }
 
 // Every player-week in the finished weeks: { year, week, team, manager, name, slot, points, started, played }.
@@ -73,6 +79,51 @@ export function positionOf(rows, positions) {
     const best = FIXED.filter((p) => c[p]).toSorted((a, b) => c[b] - c[a])[0];
     return best ?? positions[nameOnly(n)] ?? (c['W/R/T'] ? 'FLEX' : 'UNK');
   };
+}
+
+// A dynasty draft is for years, not a season, and a rookie draft can't be set against a startup. So a pick counts for
+// all he has scored above a free agent since, plus today's market value. Expected is what the market pays for that spot,
+// scaled so each draft's picks come out even: a draft is graded on how it did against the others with the same players
+// to pick from, by standard deviations within its kind (startup or rookie). Null values leave the drafts ungraded.
+function dynastyDrafts(history, rows, top, posOf, values) {
+  const worth = assetValues(history, rows, posOf, {}, { type: 'dynasty', values }), bySeason = {}, drafts = [];
+  for (const s of worth.price ? history.seasons : []) {
+    if (!s.complete || !s.draft.length || !rows.some((r) => r.year === s.year)) continue;
+    const kind = isStartup(s) ? 'startup' : 'rookie';
+    const picks = s.draft.map((d, i) => {
+      const v = worth.player(s.year, d.player, 0);
+      return { year: s.year, kind, overall: i + 1, round: d.round, pick: d.pick, player: name(d.player), manager: d.manager, pos: posOf(name(d.player)), keeper: false, points: round2(v.now + v.later), price: worth.price(s.year, i + 1) };
+    });
+    const scale = picks.reduce((a, p) => a + p.points, 0) / picks.reduce((a, p) => a + p.price, 0);
+    for (const p of picks) { p.expected = round2(p.price * scale); p.value = round2(p.points - p.expected); p.surplus = Math.round(p.value); delete p.price; }
+    const teams = Object.values(Object.groupBy(picks, (p) => p.manager)).map((g) => ({ year: s.year, kind, manager: g[0].manager, value: round2(g.reduce((a, p) => a + p.value, 0)), points: round2(g.reduce((a, p) => a + p.points, 0)) }));
+    drafts.push(...teams);
+    bySeason[s.year] = { kind, points: Object.fromEntries(picks.map((p) => [p.overall, p.points])), keepers: [], teams, picks,
+      steals: picks.toSorted((a, b) => b.value - a.value).slice(0, 5), busts: picks.toSorted((a, b) => a.value - b.value).slice(0, 5) };
+  }
+  for (const group of Object.values(Object.groupBy(drafts, (t) => t.kind))) {
+    const spread = Math.sqrt(group.reduce((a, t) => a + t.value ** 2, 0) / group.length) || 1;
+    for (const t of group) t.grade = gradeFor(t.value / spread);
+  }
+  const seasons = Object.values(bySeason);
+  for (const s of seasons) s.teams.sort((a, b) => b.value - a.value);
+  return {
+    bySeason, drafters: drafterTable(drafts),
+    steals: seasons.flatMap((s) => s.steals).toSorted((a, b) => b.value - a.value).slice(0, top),
+    busts: seasons.flatMap((s) => s.busts).toSorted((a, b) => a.value - b.value).slice(0, top),
+  };
+}
+
+// Best drafters: average value per draft, every graded season.
+function drafterTable(drafts) {
+  return Object.entries(Object.groupBy(drafts, (t) => t.manager))
+    .map(([manager, ts]) => ({
+      manager, seasons: ts.length, value: round2(ts.reduce((a, t) => a + t.value, 0)),
+      grades: ts.toSorted((a, b) => a.year - b.year).map((t) => t.grade).join(''),
+      best: ts.toSorted((a, b) => b.value - a.value)[0],
+    }))
+    .map((d) => ({ ...d, perSeason: Math.round(d.value / d.seasons) }))
+    .toSorted((a, b) => b.perSeason - a.perSeason);
 }
 
 // Draft value: points the player scored that season on any roster (bench included), so a pick traded away still counts.
@@ -180,17 +231,8 @@ function draftGrades(history, rows, top, posOf) {
     };
   }
   const seasons = Object.values(bySeason);
-  // Best drafters: average value per draft, every graded season.
-  const drafters = Object.entries(Object.groupBy(drafts, (t) => t.manager))
-    .map(([manager, ts]) => ({
-      manager, seasons: ts.length, value: round2(ts.reduce((a, t) => a + t.value, 0)),
-      grades: ts.toSorted((a, b) => a.year - b.year).map((t) => t.grade).join(''),
-      best: ts.toSorted((a, b) => b.value - a.value)[0],
-    }))
-    .map((d) => ({ ...d, perSeason: Math.round(d.value / d.seasons) }))
-    .toSorted((a, b) => b.perSeason - a.perSeason);
   return {
-    bySeason, drafters,
+    bySeason, drafters: drafterTable(drafts),
     steals: seasons.flatMap((s) => s.steals).toSorted((a, b) => b.surplus - a.surplus).slice(0, top),
     busts: seasons.flatMap((s) => s.busts).toSorted((a, b) => a.surplus - b.surplus).slice(0, top),
   };

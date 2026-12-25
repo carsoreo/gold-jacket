@@ -1,7 +1,7 @@
 // Paste into the DevTools console on a football.fantasysports.yahoo.com tab while signed in.
 // Reads every trade for the seasons below (what each side received: players and draft picks), then shows a
 // button that copies the result. Save it as data/yahoo-trades.json and run `npm run site` for the Trades tab.
-const SEASONS = [[2020, 20528], [2021, 23769], [2022, 137985], [2023, 353218], [2024, 64015], [2025, 294769], [2026, 190200]]; // [year, league number]
+const SEASONS = [[2024, 11111], [2025, 22222]]; // your seasons: [year, league number]
 
 (async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

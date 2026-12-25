@@ -53,6 +53,15 @@ test('LEAGUE_NAME overrides the name, and a league with no data fails clearly', 
   assert.throws(() => build({}), /No league data/);
 });
 
+test("the league's name and type come from Sleeper, and league.json overrides both", () => {
+  const s = (over = {}) => ({ ...season(2025, 3), draft: [], ...over });
+  const page = (seasons, config) => { const { data, warnings } = build({ 'sleeper-history.json': seasons, 'league.json': config ?? {} }); return [data.league, data.type, warnings]; };
+  assert.deepEqual(page([s()]), ['Our League', 'redraft', '']);
+  assert.deepEqual(page([s({ leagueName: '2025 Dads', type: 'dynasty' })]), ['Dads', 'dynasty', '']);
+  assert.deepEqual(page([s({ leagueName: 'Dads', type: 'dynasty' })], { name: 'Mine', type: 'keeper' }), ['Mine', 'keeper', '']);
+  assert.match(page([s()], { type: 'dynsty' })[2], /"type" is redraft, keeper, dynasty, not "dynsty"/);
+});
+
 test("text from the data can't break out of the page's script", () => {
   const s = season(2025, 3);
   s.teams[0].name = '</script><script>alert(1)</script>';

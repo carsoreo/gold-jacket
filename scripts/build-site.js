@@ -1,10 +1,10 @@
 // Builds the Hall of Fame page from the league data in data/:
 //   yahoo-history.json and/or sleeper-history.json (at least one), plus the matching -lineups.json (player stats)
 //   and -trades.json (trades) and -moves.json (adds and drops), managers.json (optional { "other name": "name to show" } aliases) and league.json
-//   (optional: name, url, yahoo/sleeper { from, through }, sleeper.league, prefer, rivalryGroups), keepers.json (optional keeper fixes).
-// Writes index.html and its images to SITE_OUT (default data/site). LEAGUE_NAME overrides league.json's name (default "The Boys"),
+//   (optional: name, type, url, yahoo/sleeper { from, through }, sleeper.league, prefer, rivalryGroups, drafts), keepers.json (optional keeper fixes).
+// Writes index.html and its images to SITE_OUT (default data/site). LEAGUE_NAME overrides league.json's name (default: Sleeper's, or "Our League"),
 // and SITE_URL its url, the address the page is served from (link previews in chats need it to show the image).
-// Usage: [SITE_OUT=/srv/hall-of-fame] [LEAGUE_NAME="The Boys"] [SITE_URL=https://example.com] npm run site
+// Usage: [SITE_OUT=/srv/hall-of-fame] [LEAGUE_NAME="Our League"] [SITE_URL=https://example.com] npm run site
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { buildHistory, headToHead, rivalryGroup } from '../src/history.js';
@@ -14,6 +14,8 @@ import { tradeStats, addExtraPicks } from '../src/trades.js';
 import { waiverStats } from '../src/waivers.js';
 import { luckIndex, lineupAccuracy } from '../src/managers.js';
 import { sleeperPlayers } from '../src/sleeper-players.js';
+import { dynastyValues } from '../src/dynasty-values.js';
+import { leagueType, TYPES } from '../src/league-type.js';
 import { chooseSeasons, pickByYear, applyKeeperFixes } from '../src/sources.js';
 
 const read = (f, fallback) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : fallback);
@@ -38,9 +40,12 @@ for (const p of Object.values(sleeperList)) {
   const n = p.position === 'DEF' ? p.last_name : p.full_name; // Yahoo calls defenses by nickname ("Patriots")
   if (n) positions[nameOnly(n)] ??= p.position;
 }
-const players = playerStats(h, lineups, 10, positions);
+// What kind of league it is; a dynasty league's players and picks are priced by today's dynasty market.
+if (config.type && !TYPES.includes(config.type)) console.warn(`league.json: "type" is ${TYPES.join(', ')}, not "${config.type}"`);
+const type = leagueType(h.seasons, config.type), values = type === 'dynasty' && Object.keys(lineups).length ? await dynastyValues() : null;
+const players = playerStats(h, lineups, 10, positions, { type, values });
 for (const miss of addExtraPicks(h, tradeData, read('data/extra-picks.json', {}))) console.warn(`extra-picks.json: no single trade matches ${miss}`);
-const trades = tradeStats(h, lineups, tradeData, { positions, drafts: config.drafts });
+const trades = tradeStats(h, lineups, tradeData, { positions, drafts: config.drafts, type: type === 'keeper' ? undefined : type, values });
 const waivers = waiverStats(h, lineups, pickByYear(seasons, both('moves')));
 
 const names = h.managers.map((m) => m.manager);
@@ -55,11 +60,12 @@ const groups = (config.rivalryGroups ?? []).filter((g) => {
   if ((g.managers?.length ?? 0) >= 2 && !unknown.length) return true;
   console.warn(`league.json rivalry group "${g.title}": needs two or more managers from the site${unknown.length ? `; no manager named ${unknown.join(', ')}` : ''}`);
 });
-const league = process.env.LEAGUE_NAME ?? config.name ?? 'The Boys';
+const league = process.env.LEAGUE_NAME ?? config.name ?? (seasons.findLast((s) => s.leagueName)?.leagueName.replace(/^20\d\d\s+(?=\S)|(?<=\S)\s+20\d\d$/, '') || 'Our League'); // "2025 Dads" is every season's page
 const live = h.seasons.findLast((s) => !s.complete && s.games.length);
 const data = {
-  league, built: new Date().toISOString(), // shown in the reader's own time zone
+  league, type, built: new Date().toISOString(), // shown in the reader's own time zone
   through: live ? { year: live.year, week: Math.max(...live.games.map((g) => g.week)) } : null, // the season in progress and its last counted week
+  median: h.seasons.some((s) => s.median), // standings there count a second game each week, against the median score
   platforms: [...new Set(seasons.map((x) => ({ yahoo: 'Yahoo', sleeper: 'Sleeper' })[x.platform]))],
   managers: h.managers, records: h.records, awards: h.awards, rivalries, players, trades, waivers,
   luck: luckIndex(h), accuracy: lineupAccuracy(h, lineups, positions),

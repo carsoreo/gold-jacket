@@ -3,7 +3,9 @@
 // Each side lists what that team received. A trade is judged by what each side's players and picks are worth (see
 // values.js): a player's points for the rest of the season and as a keeper after it, a pick's usual return. What a
 // player gives counts wherever he plays, so trading him on doesn't take it away from the side that got him.
-// Trades of only picks are listed but not graded: they often settle a deal the platform couldn't record.
+// Trades of only picks are listed but not graded: they often settle a deal the platform couldn't record. (Dynasty
+// leagues trade picks for picks all the time, and Sleeper records every year's, so theirs are.) Nor are trades with
+// waiver budget in them, which has no value in points.
 // With too few drafts to value picks, only trades with players on both sides are graded, on the players alone.
 // Each side of a graded trade gets a letter for how far ahead or behind it came out, against the league's usual gap.
 import { lineupRows, positionOf, gradeFor } from './players.js';
@@ -42,11 +44,11 @@ export function addExtraPicks(history, trades, extra = {}) {
   return missed;
 }
 
-export function tradeStats(history, lineups, trades, { top = 10, positions = {}, drafts = {} } = {}) {
+export function tradeStats(history, lineups, trades, { top = 10, positions = {}, drafts = {}, type, values } = {}) {
   if (!Object.keys(trades ?? {}).length) return null;
   const rows = lineupRows(history, lineups);
   const byKey = Object.groupBy(rows, (r) => `${r.year}|${r.team}|${r.name}`);
-  const worth = assetValues(history, rows, positionOf(rows, positions), drafts);
+  const worth = assetValues(history, rows, positionOf(rows, positions), drafts, { type, values });
   const hasLineups = new Set(rows.map((r) => r.year));
   const list = [];
   for (const s of history.seasons) {
@@ -75,7 +77,7 @@ export function tradeStats(history, lineups, trades, { top = 10, positions = {},
         return { manager: byId[side.team]?.manager ?? '?', players, picks, value: round2([...players, ...picks].reduce((a, x) => a + (x.value ?? 0), 0)) };
       });
       const listed = sides.every((x) => x.players.length || x.picks.length); // else something is missing from the record
-      const graded = sides.length === 2 && listed && hasLineups.has(s.year) && (worth.table ? sides.some((x) => x.players.length) : Number.isFinite(week) && sides.every((x) => x.players.length));
+      const graded = sides.length === 2 && listed && hasLineups.has(s.year) && sides.every((x) => x.picks.every((k) => !k.label.startsWith('$'))) && (worth.table ? type === 'dynasty' || sides.some((x) => x.players.length) : Number.isFinite(week) && sides.every((x) => x.players.length));
       list.push({ year: s.year, date: t.date, week: Number.isFinite(week) ? week : null, sides, graded, winner: null, margin: null });
     }
   }
@@ -113,7 +115,7 @@ export function tradeStats(history, lineups, trades, { top = 10, positions = {},
     lopsided: list.filter((t) => t.winner != null).toSorted((a, b) => b.margin - a.margin).slice(0, top),
     managers: Object.values(managers).map(({ scored: n, ...m }) => ({ ...m, grade: n ? gradeFor((m.net / n - mean) / spread) : null })).toSorted((a, b) => b.net - a.net),
     partners,
-    keepers: worth.keeperLeague,
+    keepers: worth.keeperLeague, valuesDate: worth.valuesDate,
     pickValues: worth.table && { ...worth.table, rounds: worth.table.rounds.map((r) => r.map(Math.round)) }, // the next draft, by round: early, mid, late
   };
 }

@@ -8,6 +8,11 @@
 //   mostly luck, so it's a smooth curve through every pick made, not the one player it turned into. In a keeper league
 //   only drafts with keepers count, and the curve goes by how many players are gone, kept ones included: after 50
 //   keepers, round 1 starts at the 51st player. So a draft with fewer keepers has better picks.
+// - A dynasty league keeps everyone, so a player is worth what he has scored since, plus today's market value of the
+//   rest of his career, and a pick is worth its place in the market (dynasty-values.js). One league's few rookie drafts
+//   say too little about either.
+import { market, careerShare } from './dynasty-values.js';
+import { isStartup } from './league-type.js';
 
 const clean = (n) => n.replace(/[\uE000-\uF8FF]/g, '').replace(/\s+/g, ' ').trim();
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
@@ -15,7 +20,8 @@ const SETTLED = 5; // weeks into a season before a kept player goes by that seas
 const MIN_PICKS = 100; // fewer drafted players than this says too little about what a pick is worth
 
 // rules: drafts still to come that differ from the last one (league.json "drafts"), see README.
-export function assetValues(history, rows, posOf, rules = {}) {
+// type: the kind of league (league-type.js); left out, it's told from the keeper marks. values: the dynasty market's.
+export function assetValues(history, rows, posOf, rules = {}, { type, values } = {}) {
   const weeks = {}; // year|name -> his player-weeks
   for (const r of rows) (weeks[`${r.year}|${r.name}`] ??= []).push(r);
   const byYear = Object.groupBy(rows, (r) => r.year);
@@ -47,7 +53,7 @@ export function assetValues(history, rows, posOf, rules = {}) {
   // Whether the league keeps players now. Sleeper says so. Yahoo's newest season can come without its keeper marks, so
   // one unmarked season after marked ones still counts as a keeper league, and two in a row don't.
   const drafted = history.seasons.filter((s) => s.draft.length), newest = drafted.at(-1);
-  const keeperLeague = !!newest && (kept[newest.year].size > 0 || (!newest.keepersKnown && kept[drafted.at(-2)?.year]?.size > 0));
+  const dynasty = type === 'dynasty', keeperLeague = !dynasty && type !== 'redraft' && !!newest && (kept[newest.year].size > 0 || (!newest.keepersKnown && kept[drafted.at(-2)?.year]?.size > 0));
 
   // An ordinary keeper: the last one on each team (by the season before), and what he gave.
   const last = history.seasons.filter((s) => s.complete && byYear[s.year] && kept[s.year].size).flatMap((s) => Object.values(Object.groupBy(s.draft.filter((d) => d.keeper), (d) => d.team))
@@ -93,8 +99,17 @@ export function assetValues(history, rows, posOf, rules = {}) {
     }
     return keeperLeague && keepable.has(posOf(name)) ? ahead * v : 0;
   };
+  // The dynasty market, in this league's points: a season's worth is what all its starters scored above free agents.
+  const whole = history.seasons.filter((s) => byYear[s.year]).map((s) => ({ year: s.year, part: s.complete ? 1 : playedIn[s.year] / s.endWeek }));
+  const counted = whole.some((w) => w.part === 1) ? whole.filter((w) => w.part === 1) : whole;
+  const pool = mean(counted.map(({ year, part }) => [...new Set(byYear[year].map((r) => r.name))].reduce((a, n) => a + seasonValue(year, n), 0) / part));
+  const takesQB = (slot) => slot === 'QB' || slot === 'SUPER_FLEX' || (slot.includes('/') && slot.split('/').includes('Q'));
+  const twoQBs = Object.values(Object.groupBy(rows.filter((r) => r.year === whole.at(-1)?.year && r.started && takesQB(r.slot)), (r) => `${r.week}|${r.team}`)).some((g) => g.length > 1);
+  const today = dynasty && values && pool ? market(values, twoQBs) : null;
+
   const player = (year, name, from) => {
     const n = clean(name);
+    if (dynasty) return { now: history.seasons.filter((s) => s.year >= year).reduce((a, s) => a + seasonValue(s.year, n, s.year === year ? from : 0), 0), later: today ? pool * today.player(n, posOf(n)) : 0 };
     return { now: seasonValue(year, n, from) + toCome(year, n), later: later(year, n) };
   };
 
@@ -123,8 +138,8 @@ export function assetValues(history, rows, posOf, rules = {}) {
     const least = Math.min(...fits.map((c) => c.err));
     curves = fits.map((c) => ({ ...fall('gone', c.k), weight: Math.exp(-(c.err - least) / (2 * (least / made.length || 1))) })).filter((c) => c.top > 0);
   }
-  const curve = curves.length > 0, total = curves.reduce((a, c) => a + c.weight, 0);
-  const at = (gone) => curves.reduce((a, c) => a + c.weight * (c.floor + c.top * Math.exp(-gone / c.k)), 0) / total;
+  const curve = dynasty ? !!today : curves.length > 0, total = curves.reduce((a, c) => a + c.weight, 0);
+  const at = (gone) => dynasty ? pool * today.pick(gone) : curves.reduce((a, c) => a + c.weight * (c.floor + c.top * Math.exp(-gone / c.k)), 0) / total;
 
   // The shape of a draft still to come: the last one's, unless league.json says otherwise. Teams and keepers carry on to
   // the years after; extra picks (a lottery pick, say) are that year's only.
@@ -132,7 +147,7 @@ export function assetValues(history, rows, posOf, rules = {}) {
   const shape = (year) => {
     const said = Object.keys(rules).map(Number).filter((y) => y <= year).toSorted((a, b) => a - b).map((y) => rules[y]);
     const teams = said.findLast((r) => r.teams)?.teams ?? latest.teams.length;
-    const each = said.findLast((r) => r.keepers != null)?.keepers ?? Math.round(kept[marked.year].size / marked.teams.length);
+    const each = dynasty ? 0 : said.findLast((r) => r.keepers != null)?.keepers ?? Math.round(kept[marked.year].size / marked.teams.length);
     return { teams, gone: teams * each, extra: rules[year]?.extraPicks ?? [] };
   };
   // Players gone when the team drafting at `order` picks. An extra first-round pick somewhere in a range counts by the
@@ -143,10 +158,17 @@ export function assetValues(history, rows, posOf, rules = {}) {
   // Whose pick each spot was, before trades: the team that picked there most. Rounds either repeat the same order or
   // turn around every time (a snake); whichever fits the board better. Keeper rounds can run in their own order, so only
   // real picks count.
+  const startups = new Set(dynasty ? drafted.filter(isStartup).map((s) => s.year) : []);
   const spots = {};
   for (const s of history.seasons) {
     const size = s.teams.length, real = s.draft.filter((d) => !d.keeper);
     if (!real.length) continue;
+    if (real.every((d) => d.from != null)) { // the platform says whose each pick was
+      const mine = (round, manager) => real.find((d) => d.round === round && d.from === s.teams.find((t) => t.manager === manager)?.id);
+      const order = (round) => real.filter((d) => d.round === round).map((d) => d.from).join();
+      spots[s.year] = { snake: order(1) !== order(2), spot: (round, manager) => mine(round, manager)?.pick ?? null };
+      continue;
+    }
     const orders = [false, true].map((snake) => {
       const turn = (round, pick) => (snake && round % 2 === 0 ? size + 1 - pick : pick);
       const seen = {}, slot = {}, used = new Set();
@@ -163,9 +185,14 @@ export function assetValues(history, rows, posOf, rules = {}) {
     spots[s.year] = { snake, spot: orders[snake ? 1 : 0].spot };
   }
 
-  // Someone who left hands his picks to whoever took over his team: the newcomer who kept most of his players.
+  // Someone who left hands his picks to whoever took over his team: on Sleeper the manager of the same team number,
+  // elsewhere the newcomer who kept most of his players.
   const heir = (manager, year) => {
     const s = season[year], prev = season[year - 1];
+    if (s?.platform === 'sleeper' && !s.teams.some((t) => t.manager === manager)) {
+      const old = history.seasons.findLast((x) => x.year < year && x.platform === 'sleeper' && x.teams.some((t) => t.manager === manager));
+      return s.teams.find((t) => t.id === old?.teams.find((x) => x.manager === manager).id)?.manager ?? manager;
+    }
     if (!s || !prev || s.teams.some((t) => t.manager === manager)) return manager;
     const rs = byYear[year - 1] ?? [], end = Math.max(0, ...rs.map((r) => r.week));
     const had = new Set(rs.filter((r) => r.manager === manager && r.week === end).map((r) => r.name));
@@ -186,18 +213,23 @@ export function assetValues(history, rows, posOf, rules = {}) {
     if (slot) {
       const real = s.draft.filter((d) => !d.keeper), i = real.findIndex((d) => d.round === round && d.pick === slot);
       return { third: null, spot: `${round}.${String(slot).padStart(2, '0')}`, became: i < 0 ? null : clean(real[i].player),
-        value: at(kept[year].size + (i < 0 ? (round - 1) * s.teams.length + slot : i + 1)) };
+        value: startups.has(year) ? pool * careerShare(i < 0 ? (round - 1) * s.teams.length + slot : i + 1) : at(kept[year].size + (i < 0 ? (round - 1) * s.teams.length + slot : i + 1)) };
     }
     let third = null;
     if (!s?.draft.length && prev?.games.length) {
       const order = prev.teams.toSorted((a, b) => b.rank - a.rank).findIndex((t) => t.manager === manager), { teams } = shape(year);
-      const snake = spots[history.seasons.findLast((x) => x.year < year && spots[x.year])?.year]?.snake; // as the last draft ran
+      const snake = spots[history.seasons.findLast((x) => x.year < year && spots[x.year] && !startups.has(x.year))?.year]?.snake; // as the last draft ran
       const at = snake && round % 2 === 0 ? teams - order : order + 1;
       if (order >= 0) third = at <= Math.round(teams * 0.3) ? 'early' : at > Math.round(teams * 0.7) ? 'late' : 'mid';
     }
     return { third, spot: null, became: null, value: upcoming(year, round, third ?? 'mid') };
   };
-  const next = latest.year + 1, rounds = Math.max(0, ...drafts.flatMap((s) => s.draft.filter((d) => !d.keeper).map((d) => d.round)));
+  // On Sleeper the new season can be there for months before its draft.
+  const next = latest.platform === 'sleeper' && !latest.draft.length ? latest.year : latest.year + 1;
+  const rounds = dynasty ? Math.max(0, ...drafted.filter((s) => !startups.has(s.year)).flatMap((s) => s.draft.map((d) => d.round))) || 4
+    : Math.max(0, ...drafts.flatMap((s) => s.draft.filter((d) => !d.keeper).map((d) => d.round)));
   const table = curve ? { year: next, kept: shape(next).gone, rounds: Array.from({ length: rounds }, (_, i) => Object.keys(MIDDLE).map((t) => upcoming(next, i + 1, t))) } : null;
-  return { player, pick, table, keeperLeague };
+  // What the player taken with a draft's nth pick is usually worth, in a dynasty league.
+  const price = (year, overall) => (startups.has(year) ? pool * careerShare(overall) : at(overall));
+  return { player, pick, table, keeperLeague, price: today && price, valuesDate: today?.date ?? null };
 }

@@ -10,13 +10,15 @@ export const playerName = (players, id) => {
 };
 const num = (whole, dec) => Math.round(((whole ?? 0) + (dec ?? 0) / 100) * 100) / 100;
 
-// The season's last week: playoffs start at playoff_week_start and take one week per bracket round.
-// shortcut: assumes one-week playoff rounds; leagues with two-week championships end a week later.
+// The season's last week: playoffs start at playoff_week_start and take one week per bracket round, unless the league
+// plays a two-week championship (playoff_round_type 1) or two weeks in every round (2). The NFL season ends in week 18.
 export const lastWeek = (league) => {
-  const start = league.settings?.playoff_week_start || 15;
-  const rounds = Math.ceil(Math.log2(Math.max(2, league.settings?.playoff_teams || 2)));
-  return start + rounds - 1;
+  const { playoff_week_start: start = 15, playoff_teams: teams = 2, playoff_round_type: type = 0 } = league.settings ?? {};
+  const rounds = Math.ceil(Math.log2(Math.max(2, teams || 2)));
+  return Math.min(18, (start || 15) + (type === 2 ? rounds * 2 : type === 1 ? rounds + 1 : rounds) - 1);
 };
+
+const TYPE = { 0: 'redraft', 1: 'keeper', 2: 'dynasty' };
 
 // Final finish: placement games in the winners bracket set the top spots (p=1 is the final, p=3 third place...);
 // everyone else follows in regular-season order.
@@ -31,7 +33,8 @@ function finishes(rosters, bracket, complete) {
   return rank;
 }
 
-export function toSeason({ league, users, rosters, matchups, bracket, picks, complete }, players) {
+// draft: the draft itself (its slot_to_roster_id says whose pick each spot was before any trade).
+export function toSeason({ league, users, rosters, matchups, bracket, picks, draft, complete }, players) {
   const user = Object.fromEntries(users.map((u) => [u.user_id, u]));
   const rank = finishes(rosters, bracket, complete);
   const teams = rosters.map((r) => {
@@ -52,13 +55,15 @@ export function toSeason({ league, users, rosters, matchups, bracket, picks, com
       .map((g) => g.map((m) => ({ team: m.roster_id, points: m.custom_points ?? m.points ?? 0 })));
     weeks.push({ week: w, games });
   }
-  const size = rosters.length;
+  const size = draft?.settings?.teams || rosters.length, owner = draft?.slot_to_roster_id;
   return {
-    year: Number(league.season), leagueId: league.league_id, platform: 'sleeper', keepersKnown: true, teams, weeks,
+    year: Number(league.season), leagueId: league.league_id, leagueName: league.name?.trim(), platform: 'sleeper', type: TYPE[league.settings?.type], keepersKnown: true, teams, weeks,
+    ...(league.settings?.best_ball ? { bestBall: true } : {}), ...(league.settings?.league_average_match ? { median: true } : {}),
     playoffStart: league.settings?.playoff_week_start, playoffTeams: league.settings?.playoff_teams,
     finalThrough: league.settings?.last_scored_leg, // the last week Sleeper has finished scoring
     draft: (picks ?? []).toSorted((a, b) => a.pick_no - b.pick_no).map((p) => ({
       round: p.round, pick: ((p.pick_no - 1) % size) + 1, player: playerName(players, p.player_id), team: p.roster_id, keeper: !!p.is_keeper,
+      ...(owner?.[p.draft_slot] ? { from: owner[p.draft_slot] } : {}), // the team whose pick it was
     })),
   };
 }
@@ -81,27 +86,44 @@ export function toLineups({ league, matchups }, players) {
 
 const DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' });
 
+// When something happened, as Yahoo writes it. After the season in its old league a date says its year ("Mar 3 2028,
+// 9:00 am"): without one, spring is before the season.
+function dateOf(ms, league) {
+  const d = new Date(ms), text = DATE.format(d).replace(' AM', ' am').replace(' PM', ' pm');
+  const after = league && d.getUTCMonth() > 0 && d.getUTCMonth() < 7 && d.getUTCFullYear() > Number(league.season);
+  return after ? text.replace(',', ` ${d.getUTCFullYear()},`) : text;
+}
+
+// Adds and drops in the Yahoo collector's shape, oldest first: [{ date, team, adds: [[name, pos, 'waivers' | 'freeagents']],
+// drops: [[name, pos]] }].
+export function toMoves({ league, transactions }, players) {
+  const named = (ids, rid) => Object.entries(ids ?? {}).filter(([, r]) => r === rid).map(([id]) => [playerName(players, id), players[id]?.position ?? null]);
+  return Object.values(transactions).flat()
+    .filter((t) => (t.type === 'waiver' || t.type === 'free_agent') && t.status === 'complete')
+    .toSorted((a, b) => (a.status_updated ?? a.created) - (b.status_updated ?? b.created))
+    .flatMap((t) => t.roster_ids.map((rid) => ({
+      date: dateOf(t.status_updated ?? t.created, league), team: rid,
+      adds: named(t.adds, rid).map((a) => [...a, t.type === 'waiver' ? 'waivers' : 'freeagents']), drops: named(t.drops, rid),
+    })));
+}
+
 // Trades in the Yahoo collector's shape: [{ date, sides: [{ team, players: [[name, pos]], picks: ['Round 2 (from X)'] }] }].
-// A trade after the season in its old league says its year ("Mar 3 2028, 9:00 am"): without one, spring is before the season.
+// Waiver budget that changed hands is listed with the picks ("$20 of waiver budget").
 export function toTrades({ league, rosters, users, transactions }, players) {
   const user = Object.fromEntries(users.map((u) => [u.user_id, u]));
   const teamName = (rid) => { const r = rosters.find((x) => x.roster_id === rid); const u = user[r?.owner_id]; return u?.metadata?.team_name || u?.display_name || `Team ${rid}`; };
-  const dateOf = (d) => {
-    const text = DATE.format(d).replace(' AM', ' am').replace(' PM', ' pm');
-    const after = league && d.getUTCMonth() > 0 && d.getUTCMonth() < 7 && d.getUTCFullYear() > Number(league.season);
-    return after ? text.replace(',', ` ${d.getUTCFullYear()},`) : text;
-  };
   return Object.values(transactions).flat()
     .filter((t) => t.type === 'trade' && t.status === 'complete')
     .toSorted((a, b) => b.status_updated - a.status_updated)
     .map((t) => ({
-      date: dateOf(new Date(t.status_updated ?? t.created)),
+      date: dateOf(t.status_updated ?? t.created, league),
       sides: t.roster_ids.map((rid) => ({
         team: rid,
         players: Object.entries(t.adds ?? {}).filter(([, r]) => r === rid).map(([id]) => [playerName(players, id), players[id]?.position ?? null]),
         // A pick without "(from …)" was the sender's own.
-        picks: (t.draft_picks ?? []).filter((d) => d.owner_id === rid)
+        picks: [...(t.draft_picks ?? []).filter((d) => d.owner_id === rid)
           .map((d) => `${d.season} Round ${d.round}${t.roster_ids.length > 2 || d.roster_id !== (d.previous_owner_id ?? t.roster_ids.find((r) => r !== rid)) ? ` (from ${teamName(d.roster_id)})` : ''}`),
+        ...(t.waiver_budget ?? []).filter((b) => b.receiver === rid && b.amount).map((b) => `$${b.amount} of waiver budget`)],
       })),
     }));
 }

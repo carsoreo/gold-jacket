@@ -4,7 +4,7 @@
 // Find each season's league number on your Yahoo profile: profiles.sports.yahoo.com → Fantasy → History.
 // Yahoo throttles fast reading (error 999), so it waits 3s per page and backs off when blocked;
 // finished seasons are kept in localStorage, so a rerun picks up where it stopped.
-const SEASONS = [[2020, 20528], [2021, 23769], [2022, 137985], [2023, 353218], [2024, 64015], [2025, 294769], [2026, 190200]];
+const SEASONS = [[2024, 11111], [2025, 22222]]; // your seasons: [year, league number]
 
 (async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

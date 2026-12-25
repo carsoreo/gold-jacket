@@ -56,7 +56,8 @@ export function bestLineup(slots, players) {
 // Injured reserve is left out (he couldn't start). A bench player's position is where he started most, else
 // `positions` ({ normalizedName: 'RB' }); one whose position isn't known can't be moved into the lineup.
 export function lineupAccuracy(history, lineups, positions = {}, top = 10) {
-  const rows = lineupRows(history, lineups).filter((r) => r.played && r.slot !== 'IR');
+  const bestBall = new Set(history.seasons.filter((s) => s.bestBall).map((s) => s.year)); // the platform sets those lineups
+  const rows = lineupRows(history, lineups).filter((r) => r.played && r.slot !== 'IR' && !bestBall.has(r.year));
   if (!rows.length) return null;
   const posOf = positionOf(rows, positions);
   const their = {};

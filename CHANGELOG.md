@@ -2,6 +2,20 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+- Redraft and dynasty leagues work as well as keeper leagues. Sleeper says which kind a league is; `type` in `data/league.json` sets it by hand.
+- Dynasty trades are graded on all a player has scored since, plus today's market value of the rest of his career, from DynastyProcess's open data. Rookie picks go by the same market, and trades of picks for picks are graded. Startup and rookie drafts are graded apart, on careers instead of one season.
+- Redraft pages no longer mention keepers, and leagues that don't trade picks don't get a table of what picks are worth.
+- The Waivers tab works for Sleeper leagues.
+- `npm run sleeper` takes any season's league ID, finds newer seasons as well as older ones, and needs no ID after the first time. It retries when Sleeper is busy, and swaps its files in whole.
+- Sleeper picks go by the team they came from, as Sleeper records it, so a traded pick's spot is exact, also after a team changes hands. Waiver budget in a trade is listed.
+- Two-week playoff rounds, best ball and median games on Sleeper are handled.
+- `scripts/refresh.sh` works for Sleeper leagues.
+- The league's name comes from Sleeper when `data/league.json` doesn't give one.
+- **Changed:** Yahoo league numbers go in `data/league.json` (`yahoo.seasons`) instead of `scripts/yahoo.js`, so updates don't overwrite them.
+- A long manager name no longer breaks a trade's total over two lines.
+
 ## 2.6.0 (2026-12-23)
 
 - Trades are graded on draft picks and keeper value as well as this season's points. A pick is worth what picks at that spot have given in the league's own drafts; a player also counts for each later season someone keeps him. Many trades change grade or winner, and trades of a player for picks are now graded.

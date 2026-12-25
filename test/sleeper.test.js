@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toSeason, toLineups, toTrades, lastWeek } from '../src/sleeper.js';
+import { toSeason, toLineups, toTrades, toMoves, lastWeek } from '../src/sleeper.js';
 import { buildHistory } from '../src/history.js';
 import { playerStats } from '../src/players.js';
 
@@ -11,7 +11,7 @@ const players = {
   NE: { first_name: 'New England', last_name: 'Patriots', position: 'DEF' },
 };
 const league = { league_id: 'L1', season: '2027', settings: { playoff_week_start: 2, playoff_teams: 2 }, roster_positions: ['QB', 'RB', 'FLEX', 'DEF', 'BN'] };
-const users = [{ user_id: 'u1', display_name: 'carsoreo', metadata: { team_name: 'Durham' } }, { user_id: 'u2', display_name: 'henry' }];
+const users = [{ user_id: 'u1', display_name: 'annx', metadata: { team_name: 'Ducks' } }, { user_id: 'u2', display_name: 'henry' }];
 const rosters = [
   { roster_id: 1, owner_id: 'u1', settings: { wins: 1, losses: 0, fpts: 120, fpts_decimal: 50, fpts_against: 90 } },
   { roster_id: 2, owner_id: 'u2', settings: { wins: 0, losses: 1, fpts: 90, fpts_against: 120, fpts_against_decimal: 50 } },
@@ -37,7 +37,7 @@ test('a Sleeper season converts to the history format', () => {
   assert.equal(s.year, 2027);
   assert.equal(s.platform, 'sleeper');
   assert.equal(lastWeek(league), 2);
-  assert.deepEqual(s.teams.map((t) => [t.id, t.name, t.manager, t.rank, t.pf, t.pa]), [[1, 'Durham', 'carsoreo', 2, 120.5, 90], [2, 'henry', 'henry', 1, 90, 120.5]]);
+  assert.deepEqual(s.teams.map((t) => [t.id, t.name, t.manager, t.rank, t.pf, t.pa]), [[1, 'Ducks', 'annx', 2, 120.5, 90], [2, 'henry', 'henry', 1, 90, 120.5]]);
   assert.deepEqual(s.weeks[1].games[0], [{ team: 1, points: 85 }, { team: 2, points: 100 }]); // a commissioner's score override wins
   assert.deepEqual(s.draft, [{ round: 1, pick: 1, player: 'Bijan Robinson', team: 2, keeper: true }, { round: 1, pick: 2, player: 'Puka Nacua', team: 1, keeper: false }]);
   const h = buildHistory([s]);
@@ -53,7 +53,7 @@ test('Sleeper trades list players and picks for each side', () => {
   const transactions = { 1: [{ type: 'trade', status: 'complete', status_updated: Date.UTC(2027, 9, 1, 16), roster_ids: [1, 2], adds: { 10: 1, 30: 2 }, draft_picks: [{ season: '2028', round: 2, roster_id: 2, previous_owner_id: 2, owner_id: 1 }, { season: '2028', round: 3, roster_id: 1, previous_owner_id: 2, owner_id: 1 }] }, { type: 'waiver', status: 'complete' }] };
   const [t] = toTrades({ rosters, users, transactions }, players);
   assert.deepEqual(t.sides, [
-    { team: 1, players: [['Bijan Robinson', 'RB']], picks: ['2028 Round 2', '2028 Round 3 (from Durham)'] }, // henry's own, and his own back
+    { team: 1, players: [['Bijan Robinson', 'RB']], picks: ['2028 Round 2', '2028 Round 3 (from Ducks)'] }, // henry's own, and his own back
     { team: 2, players: [['Josh Allen', 'QB']], picks: [] },
   ]);
   assert.match(t.date, /^Oct 1, /);
@@ -62,14 +62,48 @@ test('Sleeper trades list players and picks for each side', () => {
   assert.match(spring(2028), /^Mar 3 2028, /); // after it
 });
 
+test('the season ends later when playoff rounds take two weeks', () => {
+  const weeks = (settings) => lastWeek({ settings });
+  assert.equal(weeks({ playoff_week_start: 15, playoff_teams: 6 }), 17);
+  assert.equal(weeks({ playoff_week_start: 15, playoff_teams: 4, playoff_round_type: 1 }), 17); // a two-week final
+  assert.equal(weeks({ playoff_week_start: 14, playoff_teams: 4, playoff_round_type: 2 }), 17); // every round
+  assert.equal(weeks({ playoff_week_start: 15, playoff_teams: 6, playoff_round_type: 2 }), 18); // the NFL season is over
+});
+
+test('a Sleeper season says what kind of league it is and whose each pick was', () => {
+  const s = toSeason({ league: { ...league, name: ' Dynasty Dads ', settings: { ...league.settings, type: 2, best_ball: 1, league_average_match: 1 } }, users, rosters, matchups, bracket, complete: true,
+    picks: picks.map((p, i) => ({ ...p, draft_slot: i + 1 })), draft: { settings: { teams: 2 }, slot_to_roster_id: { 1: 1, 2: 2 } } }, players);
+  assert.deepEqual([s.type, s.leagueName, s.bestBall, s.median], ['dynasty', 'Dynasty Dads', true, true]);
+  assert.deepEqual(s.draft.map((d) => [d.team, d.from]), [[2, 1], [1, 2]]);
+});
+
+test('Sleeper adds and drops, oldest first, without failed claims', () => {
+  const at = (day) => Date.UTC(2027, 8, day, 16);
+  const moves = toMoves({ league, transactions: { 1: [
+    { type: 'free_agent', status: 'complete', status_updated: at(20), roster_ids: [2], adds: { 30: 2 }, drops: null },
+    { type: 'waiver', status: 'failed', status_updated: at(16), roster_ids: [1], adds: { 30: 1 } },
+    { type: 'waiver', status: 'complete', status_updated: at(16), roster_ids: [1], adds: { 10: 1 }, drops: { 20: 1 } },
+    { type: 'trade', status: 'complete', status_updated: at(17), roster_ids: [1, 2], adds: { 10: 2 } },
+  ] } }, players);
+  assert.deepEqual(moves, [
+    { date: 'Sep 16, 12:00 pm', team: 1, adds: [['Bijan Robinson', 'RB', 'waivers']], drops: [['Puka Nacua', 'WR']] },
+    { date: 'Sep 20, 12:00 pm', team: 2, adds: [['Josh Allen', 'QB', 'freeagents']], drops: [] },
+  ]);
+});
+
+test('waiver budget in a trade is listed for the side that got it', () => {
+  const transactions = { 1: [{ type: 'trade', status: 'complete', status_updated: Date.UTC(2027, 9, 1, 16), roster_ids: [1, 2], adds: { 10: 1 }, draft_picks: [], waiver_budget: [{ sender: 1, receiver: 2, amount: 20 }] }] };
+  assert.deepEqual(toTrades({ rosters, users, transactions }, players)[0].sides.map((s) => s.picks), [[], ['$20 of waiver budget']]);
+});
+
 test('a migrated league: Sleeper marks keepers itself and team numbers do not carry over from Yahoo', () => {
-  const yahoo = { year: 2026, platform: 'yahoo', playoffStart: 2, teams: [{ id: 2, name: 'Y', manager: 'Carson', rank: 1, wins: 1, losses: 0, ties: 0, pf: 1, pa: 0 }, { id: 1, name: 'Z', manager: 'Henry', rank: 2, wins: 0, losses: 1, ties: 0, pf: 0, pa: 1 }],
+  const yahoo = { year: 2026, platform: 'yahoo', playoffStart: 2, teams: [{ id: 2, name: 'Y', manager: 'Ann', rank: 1, wins: 1, losses: 0, ties: 0, pf: 1, pa: 0 }, { id: 1, name: 'Z', manager: 'Hank', rank: 2, wins: 0, losses: 1, ties: 0, pf: 0, pa: 1 }],
     weeks: [1, 2].map((week) => ({ week, games: [[{ team: 1, points: 1 }, { team: 2, points: 2 }]] })), draft: [] };
   const sleeper = toSeason({ league, users, rosters, matchups, bracket, picks, complete: true }, players);
-  // Yahoo team 2 (Carson) ended 2026 with Puka; Sleeper roster 2 is someone else, so Puka isn't a keeper for them.
+  // Yahoo team 2 (Ann) ended 2026 with Puka; Sleeper roster 2 is someone else, so Puka isn't a keeper for them.
   const lineups = { 2026: [{ w: 2, t: 2, p: [[1, 'Puka Nacua', 'WR', 10]] }], 2027: toLineups({ league, matchups }, players) };
-  const h = buildHistory([yahoo, sleeper], { carsoreo: 'Carson', henry: 'Henry' });
-  assert.deepEqual(h.managers.map((m) => m.manager).toSorted(), ['Carson', 'Henry']); // one person across both platforms
+  const h = buildHistory([yahoo, sleeper], { annx: 'Ann', henry: 'Hank' });
+  assert.deepEqual(h.managers.map((m) => m.manager).toSorted(), ['Ann', 'Hank']); // one person across both platforms
   const d = playerStats(h, lineups).drafts.bySeason[2027];
   assert.deepEqual(d.keepers, [1]); // only Sleeper's own keeper mark
 });

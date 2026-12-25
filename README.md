@@ -4,7 +4,7 @@
 
 ![Hall of Fame, painted on a football field](site/images/social-card.png)
 
-A one-page Hall of Fame for your fantasy football league. It works with **Sleeper**, **Yahoo**, or both, for leagues that switched platforms.
+A one-page Hall of Fame for your fantasy football league. It works with **Sleeper**, **Yahoo**, or both, for leagues that switched platforms, and for **redraft**, **keeper** and **dynasty** leagues.
 
 Example: https://theboysff.duckdns.org
 
@@ -16,7 +16,7 @@ Example: https://theboysff.duckdns.org
 - **Managers:** a luck index (wins against what the scores deserved) and manager efficiency (how close each lineup came to the best one available).
 - **Players:** best player games, each manager's top players, best and worst draft picks, best drafters.
 - **Trades:** every trade graded on the players and draft picks each side got ([how](#how-trades-are-graded)), the most lopsided ones, trade records, and what a pick in each round is worth.
-- **Waivers:** best pickups, worst drops and each manager's waiver record (Yahoo API only).
+- **Waivers:** best pickups, worst drops and each manager's waiver record (Sleeper, or Yahoo's API).
 - **Rivalries:** head-to-head records between any two managers, and optional rivalry groups.
 - **Drafts:** every draft board with grades, or one manager's draft pick by pick.
 
@@ -53,7 +53,23 @@ Then collect your league's data and build. Pick your setup:
 npm run site
 ```
 
-Open `data/site/index.html` in a browser. No `data/league.json` is needed for a single-platform league.
+Open `data/site/index.html` in a browser. No `data/league.json` is needed for a Sleeper league.
+
+## Redraft, keeper or dynasty
+
+The page adapts to the kind of league you have:
+
+| | Redraft | Keeper | Dynasty |
+|---|---|---|---|
+| **A traded player counts for** | The rest of that season | The rest of that season, and later seasons as a keeper | All he has scored since, plus today's market value |
+| **A traded pick counts for** | What that spot has been worth in your drafts | The same, by how many players are already gone | The rookie-pick market |
+| **Drafts are graded on** | Points that season | Points that season, keepers left out | Careers so far, startup and rookie drafts apart |
+
+Sleeper says which kind yours is. Yahoo doesn't: a league with keeper marks is taken as keeper, any other as redraft. To set it yourself, for a dynasty league on Yahoo say, add it to `data/league.json`:
+
+```json
+{ "type": "dynasty" }
+```
 
 ## Collecting your data
 
@@ -65,7 +81,7 @@ All league data is saved in `data/`, which is never committed.
 npm run sleeper -- <league id>
 ```
 
-The league ID is the number in your league's URL: `sleeper.com/leagues/<league id>`. Use this season's league; earlier seasons are found automatically. It takes under a minute, and you can rerun it any time to pick up new weeks.
+The league ID is the number in your league's URL: `sleeper.com/leagues/<league id>`. Any season's will do: earlier and later ones are found automatically. It takes under a minute. Run `npm run sleeper` again any time to pick up new weeks, without the ID, and it moves on to the new season by itself.
 
 ### Yahoo
 
@@ -79,7 +95,11 @@ npm run yahoo                   # refresh the newest season
 npm run yahoo -- 2024 2025      # or name seasons
 ```
 
-1. **List your seasons** in `SEASONS` at the top of [`scripts/yahoo.js`](scripts/yahoo.js) (see step 1 below for the league numbers).
+1. **List your seasons** in `data/league.json`, each with its league number (step 1 [below](#without-api-access) says where to find them):
+
+   ```json
+   { "name": "Our League", "yahoo": { "seasons": { "2024": 11111, "2025": 22222 } } }
+   ```
 2. **Set the keys** in the environment: `YAHOO_CLIENT_ID`, `YAHOO_CLIENT_SECRET` and `YAHOO_REFRESH_TOKEN` (for example with `node --env-file=<your .env> scripts/yahoo.js`). The refresh token comes from signing in to your app once; [move-the-chains](https://github.com/carsoreo/move-the-chains#yahoo-leagues) has a script for that.
 3. **Run it.** It reads standings, scores, drafts, weekly lineups, trades, and adds and drops, only for weeks that are final, and replaces those seasons in `data/yahoo-history.json`, `yahoo-lineups.json`, `yahoo-trades.json` and `yahoo-moves.json`. Other seasons stay as they were. A season takes a few minutes, since it pauses between requests.
 
@@ -130,13 +150,13 @@ Collect both platforms as above, then tell the site which years come from where 
 ```
 
 - `from` and `through` set the years each platform covers. Seasons outside them are ignored, so a test league you set up before switching never shows up. `npm run sleeper` skips those seasons too.
-- `league` saves your Sleeper league ID, so `npm run sleeper` works without it. Sleeper gives your league a new ID every season, so update it each year.
+- `league` saves your Sleeper league ID, so `npm run sleeper` works without it. Sleeper gives your league a new ID every season, but any season's works.
 - Without `league.json`, each year uses Yahoo if Yahoo has it, otherwise Sleeper. Add `"prefer": "sleeper"` to flip that.
 
 **Match people across platforms.** Usernames differ between Sleeper and Yahoo, so list who's who in `data/managers.json`, with the name to show on the right:
 
 ```json
-{ "carsoreo": "Carson", "henrythegreat": "Henry" }
+{ "annthegreat": "Ann", "bob_1987": "Bob" }
 ```
 
 Anyone left out shows up as a separate manager. The same file also merges a nickname someone changed between seasons.
@@ -145,9 +165,10 @@ Anyone left out shows up as a separate manager. The same file also merges a nick
 
 | Where | Setting | What it does |
 |---|---|---|
-| `data/league.json` | `name` | League name shown on the site |
+| `data/league.json` | `name` | League name shown on the site (default: the name on Sleeper) |
+| `data/league.json` | `type` | `redraft`, `keeper` or `dynasty` ([details](#redraft-keeper-or-dynasty)) |
 | `data/league.json` | `url` | The site's address, like `https://example.com`, so links pasted in a chat show a picture ([details](#link-previews)) |
-| `data/league.json` | `yahoo`, `sleeper` | Years each platform covers, as above |
+| `data/league.json` | `yahoo`, `sleeper` | Years each platform covers, as above, and `yahoo.seasons`, the league numbers for the API |
 | `data/league.json` | `prefer` | Platform that wins a year both have |
 | `data/league.json` | `rivalryGroups` | Groups of managers ranked against each other on the Rivalries tab ([details](#rivalry-groups)) |
 | `data/league.json` | `drafts` | Teams, keepers and extra picks in drafts to come, when they change ([details](#a-draft-that-will-be-different)) |
@@ -161,11 +182,12 @@ Anyone left out shows up as a separate manager. The same file also merges a nick
 ## How the numbers work
 
 - **Draft value:** where a player was taken at his position versus where he finished at it. "Claimed WR49, finished WR4" is +45. Keepers count as taken before the draft.
-- **Draft grades:** each pick is compared with what picks at that spot at that position have scored in your league (the 12th WR claimed, say). A draft's grade is those differences added up, measured against every draft in league history, so a strong year can have several A's and a weak one none. Keepers aren't graded.
+- **Draft grades:** each pick is compared with what picks at that spot at that position have scored in your league (the 12th WR claimed, say). A draft's grade is those differences added up, measured against every draft in league history, so a strong year can have several A's and a weak one none. Keepers aren't graded. Dynasty drafts are graded [another way](#dynasty-leagues).
 - **Playoff brackets** are worked out backwards from the final standings: the last week's game between 1st and 2nd, then the game each side won to get there. A season where that doesn't add up (two-week rounds, say) shows no bracket.
 - **Trade winners** are the side that got more value in players and draft picks ([how trades are graded](#how-trades-are-graded)).
 - **Waiver pickups** count the points a player started for the team that added him until it dropped or traded him. Drops count what he then started elsewhere. Weeks a team had no game don't count.
-- **Manager efficiency** is the points your starters scored against the best lineup the roster could have set that week.
+- **Manager efficiency** is the points your starters scored against the best lineup the roster could have set that week. Best ball seasons are left out, since nobody sets those lineups.
+- **Luck index** compares head-to-head wins with the wins each week's score deserved. In leagues with a second game against the median, standings count both games and luck only the first.
 - **Best regular seasons** go by win percentage (a tie is half a win), then points.
 - **Champions and awards** appear once the season's last playoff week is final.
 - **Keepers** come from the platform: Sleeper always marks them, and Yahoo marks them with an icon on its draft results. For a Yahoo season with no marks at all, the site guesses from the league's other seasons: late-round picks of players the manager ended the year before with, up to the usual number per team.
@@ -189,6 +211,17 @@ Everything is counted in points above what a free agent at that position would h
 - **Grades** compare the gap between the two sides with the average gap in your league's trades. An A is more than a full gap ahead, and a C on both sides is a trade nobody won. Trades of only picks, and trades with nothing listed on one side, aren't graded.
 
 Picks are valued once 100 have been made in finished seasons (only drafts with keepers, in a keeper league). Before that, trades with players on both sides are graded on the players alone, keeper value included.
+
+### Dynasty leagues
+
+One league's few rookie drafts can't say what a player's career or a rookie pick is worth, so dynasty leagues use today's market: the weekly expert rankings published as open data by [DynastyProcess](https://github.com/dynastyprocess/data). The build downloads them once a week and keeps a copy in `data/dynasty-values.json`. Your page still loads nothing from other servers.
+
+- **A player** counts for every point above a free agent he has scored as a starter since the trade, on any team, plus what his rank today says about the rest of his career.
+- **A pick** counts for the rookie market at that spot: the exact one once it's used, early, mid or late for the next draft, and the middle of the round further out. Trades of picks for picks are graded too.
+- **From ranks to points:** the 320 best-ranked players hold about 5.5 seasons' worth of everything your league's starters score above free agents, shared out along a curve that falls with rank. Both come from checking every ranked player from 2020 to 2026 against what he went on to score. A league that starts two quarterbacks, or a superflex, uses those rankings.
+- **Drafts:** a pick's value is his whole career so far plus today's market value, against what that spot in that draft was worth. Startup and rookie drafts are graded apart, once the season is over.
+
+Grades move as the market does: a trade is judged by what is known today, not on the day. If the values can't be downloaded and there is no copy, trades with players on both sides are graded on points so far, and drafts aren't graded.
 
 ### A draft that will be different
 
@@ -245,7 +278,7 @@ To rebuild there: `git pull && SITE_OUT=/srv/hall-of-fame npm run site`.
 
 ### Weekly refresh
 
-With Yahoo API keys, the server can keep the page current by itself. [`scripts/refresh.sh`](scripts/refresh.sh) pulls the code, copies the Yahoo files to `data/backup/<date>/`, collects the newest season and rebuilds. If a step fails or the data looks wrong, it stops with an error and the page stays as it was.
+A server can keep the page current by itself, from Sleeper or with Yahoo API keys. [`scripts/refresh.sh`](scripts/refresh.sh) pulls the code, copies the league's files to `data/backup/<date>/`, collects the newest results and rebuilds. It collects from Sleeper if you have before, else from Yahoo; set `COLLECT=yahoo` or `COLLECT=sleeper` to choose. If a step fails or the data looks wrong, it stops with an error and the page stays as it was.
 
 Run it once by hand to check your setup:
 
@@ -253,7 +286,9 @@ Run it once by hand to check your setup:
 ENV_FILE=/home/me/.env SITE_OUT=/srv/hall-of-fame scripts/refresh.sh
 ```
 
-Then schedule it for Tuesday mornings, once Yahoo has closed the week. With cron, whose times are in the server's time zone:
+Leave `ENV_FILE` out for Sleeper, which needs no keys.
+
+Then schedule it for Tuesday mornings, once the week is final. With cron, whose times are in the server's time zone:
 
 ```
 40 10 * * 2 ENV_FILE=/home/me/.env SITE_OUT=/srv/hall-of-fame /home/me/gold-jacket/scripts/refresh.sh >> /home/me/hof-refresh.log 2>&1
@@ -305,6 +340,8 @@ npm test
 | `src/players.js` | Player stats, keepers and draft grades from weekly lineups |
 | `src/trades.js` | Trade winners, grades and trade records |
 | `src/values.js` | What players, keepers and draft picks are worth |
+| `src/league-type.js` | Redraft, keeper or dynasty |
+| `src/dynasty-values.js` | The dynasty market: downloads DynastyProcess's values and turns ranks into points |
 | `src/waivers.js` | Pickups, drops and waiver records |
 | `src/managers.js` | The luck index and manager efficiency |
 | `scripts/bracket.js` | The playoff bracket of a finished season |
