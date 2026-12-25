@@ -320,6 +320,12 @@ npm test
 
 CI runs the tests on Node 22 and 24 for every push. The Yahoo browser collectors run in Yahoo's pages, so they aren't covered by tests; check a fresh collection against Yahoo by hand.
 
+## Support
+
+If this saved you some time, you can buy me a coffee. It stays free either way.
+
+[![Buy me a coffee](https://img.shields.io/badge/Buy_me_a_coffee-187542?style=for-the-badge&logo=buymeacoffee&logoColor=white)](https://buymeacoffee.com/carsore)
+
 ## License
 
 [MIT](LICENSE). The fonts in `site/fonts/` are under the SIL Open Font License, with each license beside them.
