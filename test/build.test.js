@@ -54,7 +54,7 @@ test("a season without a finished game yet isn't called live, and the Seasons ta
   assert.deepEqual(data.seasons.map((s) => s.ahead), [undefined, true]);
   assert.equal(data.through, null);
   assert.match(html, /s\.ahead \? 'Next' : 'Live'/);
-  assert.match(html, /findLast\(\(s\) => !s\.ahead\)/);
+  assert.equal(vm.runInNewContext(html.match(/const newest = (.*?); \/\//)[1], { D: data, years: [2026, 2025] }), 2025);
   assert.ok(!('ahead' in build({ 'yahoo-history.json': [season(2025, 3), season(2026, 2)] }).data.seasons[1]));
 });
 
