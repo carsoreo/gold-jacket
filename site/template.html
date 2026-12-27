@@ -278,6 +278,7 @@
     .standings .team { display: none; } .standings .sub { display: block; font-weight: 400; font-size: 13px; line-height: 17px; color: var(--chalk-2); white-space: normal; overflow-wrap: anywhere; }
     th, td { padding-inline: 6px; } .standings td.name { width: 100%; }
     table:not(.picks) td.name:first-child, .standings td.name { white-space: normal; }
+    table:not(.picks) td.name:first-child { max-width: 45vw; overflow-wrap: break-word; } /* the pinned names leave room for the numbers */
   }
   @media (prefers-reduced-motion: reduce) { nav .bar, select, .copy, th button::after, .matrix button span { transition: none; } select:active, .copy:active, .rest-toggle:active, .matrix button:active span { transform: none; } }
   /* Windows high contrast drops background colors, which is all that marks the open tab, the sort order and the yard lines */
