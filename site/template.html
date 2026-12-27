@@ -34,10 +34,11 @@
   noscript p { margin: 0; padding: 32px var(--gutter); font-size: 17px; }
   /* No grey tap boxes on phones; keyboard focus still shows */
   button, select, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  nav button, .copy, .more, .rest-toggle { -webkit-user-select: none; user-select: none; } /* a long press selects no labels */
 
   /* End zone */
   .endzone { position: relative; background: var(--endzone); padding: clamp(28px, 6vw, 56px) var(--edge) 28px; }
-  .endzone h1 { margin: 0; font: 400 min(clamp(60px, 15vw, 96px), calc((100vw - 2 * var(--gutter)) / (var(--longest, 6) * .7)))/.88 var(--stencil); /* the build sets --longest to the longest word's letters, so no word is ever split */ letter-spacing: -.01em; text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; }
+  .endzone h1 { margin: 0; font: 400 min(clamp(60px, 15vw, 96px), calc((min(100vw, 1040px) - 2 * var(--gutter)) / (var(--longest, 6) * .7)))/.88 var(--stencil); /* the build sets --longest to the longest word's letters, so no word is ever split */ letter-spacing: -.01em; text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; }
   /* Each fact carries its own dot, and the box clips the dot of whichever one starts a line */
   .endzone p { margin: 12px 0 0 -1.2em; text-wrap: balance; clip-path: inset(0 0 0 1.2em); font: 600 15px/1.6 var(--label); letter-spacing: .14em; text-transform: uppercase; color: var(--chalk-2); }
   .endzone p > * { display: inline-block; white-space: nowrap; }
@@ -207,7 +208,7 @@
   .callout { position: relative; display: flex; align-items: center; gap: 20px; padding: 16px 0 18px; border-bottom: 1px solid var(--line); }
   .callout::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--chalk); transform-origin: 0 50%; }
   .callout .big { flex: none; font: 400 clamp(56px, 14vw, 88px)/1 var(--stencil); color: var(--flag); white-space: nowrap; }
-  .callout div { min-width: 0; }
+  .callout div { min-width: 0; overflow-wrap: anywhere; }
   .callout b { font: 800 22px/1.2 var(--label); letter-spacing: .08em; text-transform: uppercase; }
   .callout small { display: block; margin-top: 2px; font-size: 14px; color: var(--chalk-2); text-wrap: pretty; }
 
@@ -255,7 +256,7 @@
   /* Draft board: on a wide screen it runs on past the column to the right */
   .draft td { white-space: normal; min-width: 112px; vertical-align: top; line-height: 20px; }
   .draft td b { display: block; overflow-wrap: anywhere; }
-  .draft td small { display: block; color: var(--chalk-2); font-size: 13px; line-height: 18px; }
+  .draft td small { display: block; overflow-wrap: anywhere; color: var(--chalk-2); font-size: 13px; line-height: 18px; }
   .draft th[scope="row"] { font: 400 20px/1 var(--stencil); color: var(--chalk-3); vertical-align: top; padding-top: 10px; }
   @container (min-width: 1100px) { .scroll:has(.draft) { margin-right: calc(-1 * min((100cqw - 1040px) / 2 + var(--gutter), 420px)); } .draft td { min-width: 100px; } }
 
@@ -274,11 +275,17 @@
     h2 { margin-top: 40px; } .picker { margin-top: 32px; }
     #every-trade { column-gap: 8px; } #every-trade :is(h2, .copy) { letter-spacing: .06em; }
     /* Standings fit a phone when the team sits under its manager */
-    .standings .team { display: none; } .standings .sub { display: block; font-weight: 400; font-size: 13px; line-height: 17px; color: var(--chalk-2); white-space: normal; }
+    .standings .team { display: none; } .standings .sub { display: block; font-weight: 400; font-size: 13px; line-height: 17px; color: var(--chalk-2); white-space: normal; overflow-wrap: anywhere; }
     th, td { padding-inline: 6px; } .standings td.name { width: 100%; }
     table:not(.picks) td.name:first-child, .standings td.name { white-space: normal; }
   }
   @media (prefers-reduced-motion: reduce) { nav .bar, select, .copy, th button::after, .matrix button span { transition: none; } select:active, .copy:active, .rest-toggle:active, .matrix button:active span { transform: none; } }
+  /* Windows high contrast drops background colors, which is all that marks the open tab, the sort order and the yard lines */
+  @media (forced-colors: active) {
+    nav .bar, th[aria-sort] button::after { forced-color-adjust: none; background: Highlight; }
+    th button::after, .goal, .marker .yl { forced-color-adjust: none; background: CanvasText; }
+    .flag, .rec ol:first-of-type li:first-child .v, .matrix button[aria-current] span { outline: 1px solid; }
+  }
   @media print {
     :root { --turf: #fff; --endzone: #fff; --turf-hi: #fff; --chalk: #000; --chalk-2: #333; --chalk-3: #555; --line: #bbb; --flag: #000; }
     nav, .copy, .more, .rest-toggle, .skip { display: none !important; }
@@ -338,6 +345,7 @@ const SHORT = 5;
 const list = (title, rows, note, cls = '', linked = true) => {
   const item = ([v, d, s], i) => `<li><span class="n">${i + 1}</span><span class="d">${d}<small>${s}</small></span><span class="v">${v}</span></li>`;
   const rest = rows.slice(SHORT);
+  if (!rows.length) note = 'Nothing here yet.';
   return `<div class="rec ${cls}"${linked ? ` data-slug="${slug(title)}"` : ''}><div class="rh"><h3>${title}</h3>${linked ? copyButton(title) : ''}</div>${note ? `<p class="note">${note}</p>` : ''}<ol>${rows.slice(0, SHORT).map(item).join('')}</ol>${rest.length
     ? `<ol class="rest" start="${SHORT + 1}">${rest.map((r, i) => item(r, i + SHORT)).join('')}</ol><button class="rest-toggle" type="button" aria-expanded="true">Show top ${SHORT}</button>` : ''}</div>`;
 };
@@ -347,7 +355,7 @@ const done = D.seasons.filter((s) => s.complete);
 const live = D.seasons.find((s) => !s.complete);
 const years = D.seasons.map((s) => s.year).toReversed();
 const since = D.seasons[0].year;
-const through = D.through ? `through Week ${D.through.week} of ${D.through.year}` : `through the ${done.at(-1)?.year ?? since} season`;
+const through = D.through ? `through Week ${D.through.week} of ${D.through.year}` : done.length ? `through the ${done.at(-1).year} season` : `for the ${since} season`;
 $('#foot').innerHTML = `<span>Data from ${D.platforms.join(' and ')} ${through}</span><span>Updated ${new Date(D.built).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>`;
 
 // ---- Motion. Content is visible by default and these only ease it in, so nothing depends on an animation finishing.
@@ -617,7 +625,7 @@ document.addEventListener('click', async (e) => {
 
 // ---- Hall
 draw.hall = () => {
-const leader = D.managers.reduce((a, b) => (b.winPct > a.winPct ? b : a));
+const leader = D.managers.reduce((a, b) => (b.winPct > a.winPct ? b : a), { winPct: 0 }); // nobody before the first win
 const markers = [...(live ? [live] : []), ...done.toReversed()];
 $('#p-hall').innerHTML = `<h2>Champions</h2>
 <div class="markers">${markers.map((s, i) => {
@@ -704,7 +712,7 @@ draw.managers = () => {
   const ofLuck = (r) => [signedPts(r.luck), esc(r.manager), `${r.year} · ${plural(r.wins, 'win')}, ${pts(r.expected)} expected`];
   const luck = `<h2>Luck index</h2>${lucky ? callout(signedPts(lucky.luck), `<b>${esc(lucky.manager)}, ${lucky.year}</b>`, `Luckiest season: ${plural(lucky.wins, 'win')} with scores worth ${pts(lucky.expected)}`) : ''}
   <p class="note">Each week a score is set against every other team's, not just the one on the schedule. ${others > 2 ? `Beating ${beat} of the ${others} other teams is worth ${beat}/${others} of a win. ` : ''}Luck is real wins minus those expected wins, regular season only: above zero means the schedule helped.${D.median ? ' The second game each week, against the league median, doesn’t count here.' : ''}</p>
-  ${table([['Manager'], ['Luck', 'r'], ['Wins', 'r'], ['Expected', 'r'], ['Vs everyone', 'r'], ['Win % vs everyone', 'r']], L.managers.map((m, i) => `<tr><td class="name">${esc(m.manager)}</td><td class="r">${flagFirst(i, signedPts(m.luck))}</td><td class="r">${m.wins}</td><td class="r">${pts(m.expected)}</td><td class="r" data-v="${m.allWins}">${rec(m.allWins, m.allGames - m.allWins)}</td><td class="r">${pct(m.allPct)}</td></tr>`), '', [1, 'descending'])}
+  ${!L.managers.length ? '<p class="note">Nothing here yet.</p>' : table([['Manager'], ['Luck', 'r'], ['Wins', 'r'], ['Expected', 'r'], ['Vs everyone', 'r'], ['Win % vs everyone', 'r']], L.managers.map((m, i) => `<tr><td class="name">${esc(m.manager)}</td><td class="r">${flagFirst(i, signedPts(m.luck))}</td><td class="r">${m.wins}</td><td class="r">${pts(m.expected)}</td><td class="r" data-v="${m.allWins}">${rec(m.allWins, m.allGames - m.allWins)}</td><td class="r">${pct(m.allPct)}</td></tr>`), '', [1, 'descending'])}
   <div class="board">
     ${list('Luckiest seasons', L.luckiest.map(ofLuck))}
     ${list('Unluckiest seasons', L.unluckiest.map(ofLuck))}

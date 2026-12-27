@@ -58,6 +58,16 @@ test("a season without a finished game yet isn't called live, and the Seasons ta
   assert.ok(!('ahead' in build({ 'yahoo-history.json': [season(2025, 3), season(2026, 2)] }).data.seasons[1]));
 });
 
+test("a list with nothing in it says so, and nobody leads before the first win", () => {
+  const { html, data } = build({ 'yahoo-history.json': [season(2026, 0)] });
+  assert.deepEqual(data.records.highScores, []);
+  const run = (name) => html.match(new RegExp(`const ${name} = [\\s\\S]*?\\n(?=const|\\$)`))[0];
+  const list = vm.runInNewContext(`const SHORT = 5, slug = String, copyButton = () => ''; ${run('list')}; list`, {});
+  assert.match(list('Highest scores', []), /Nothing here yet/);
+  assert.doesNotMatch(list('Highest scores', [['1', 'Ann', '2026']]), /Nothing here yet/);
+  assert.equal(vm.runInNewContext(`${run('leader')}; leader.manager`, { D: { managers: [{ manager: 'Ann', winPct: 0 }] } }), undefined);
+});
+
 test('LEAGUE_NAME overrides the name, and a league with no data fails clearly', () => {
   assert.equal(build({ 'yahoo-history.json': [season(2025, 3)] }, { LEAGUE_NAME: 'Override' }).data.league, 'Override');
   assert.throws(() => build({}), /No league data/);

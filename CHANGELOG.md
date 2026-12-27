@@ -5,6 +5,9 @@ Versions follow [semantic versioning](https://semver.org).
 ## Unreleased
 
 - A new season without a finished game yet says so instead of "Live", and the Seasons tab keeps opening on the season before it.
+- Windows high contrast mode shows the open tab, the sorted column, the yard lines and the highlighted values.
+- Long names no longer run off the page: a long word in the league's name on a wide screen, and long manager and team names on a phone.
+- A league without a finished game says "Nothing here yet" under each record, instead of empty headings and a highlighted .000.
 
 ## 3.0.0 (2026-12-25)
 
