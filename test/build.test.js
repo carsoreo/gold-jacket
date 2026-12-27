@@ -49,6 +49,15 @@ test('the build writes one page with the league data and a script that parses', 
   for (const [, code] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new vm.Script(code));
 });
 
+test("a season without a finished game yet isn't called live, and the Seasons tab opens on the one before", () => {
+  const { html, data } = build({ 'yahoo-history.json': [season(2025, 3), season(2026, 0)] });
+  assert.deepEqual(data.seasons.map((s) => s.ahead), [undefined, true]);
+  assert.equal(data.through, null);
+  assert.match(html, /s\.ahead \? 'Next' : 'Live'/);
+  assert.match(html, /findLast\(\(s\) => !s\.ahead\)/);
+  assert.ok(!('ahead' in build({ 'yahoo-history.json': [season(2025, 3), season(2026, 2)] }).data.seasons[1]));
+});
+
 test('LEAGUE_NAME overrides the name, and a league with no data fails clearly', () => {
   assert.equal(build({ 'yahoo-history.json': [season(2025, 3)] }, { LEAGUE_NAME: 'Override' }).data.league, 'Override');
   assert.throws(() => build({}), /No league data/);

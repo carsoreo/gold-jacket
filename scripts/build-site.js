@@ -74,7 +74,7 @@ const data = {
   managers: h.managers, records: h.records, awards: h.awards, rivalries, players, trades, waivers,
   luck: luckIndex(h), accuracy: lineupAccuracy(h, lineups, positions),
   rivalryGroups: groups.map((g) => ({ title: g.title, ...rivalryGroup(h, g.managers) })),
-  seasons: h.seasons.map((s) => ({ year: s.year, complete: s.complete, champion: s.champion?.manager, teams: s.teams, bracket: bracket(s), draft: s.draft.map(ofDraft), ...(s.auction ? { auction: true } : {}), ...(s.rookieDraft ? { rookies: s.rookieDraft.map(ofDraft) } : {}) })),
+  seasons: h.seasons.map((s) => ({ year: s.year, complete: s.complete, champion: s.champion?.manager, ...(s.games.length ? {} : { ahead: true }), teams: s.teams, bracket: bracket(s), draft: s.draft.map(ofDraft), ...(s.auction ? { auction: true } : {}), ...(s.rookieDraft ? { rookies: s.rookieDraft.map(ofDraft) } : {}) })),
 };
 
 // The site's address, for the tags that need an absolute one.

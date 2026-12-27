@@ -622,7 +622,7 @@ const markers = [...(live ? [live] : []), ...done.toReversed()];
 $('#p-hall').innerHTML = `<h2>Champions</h2>
 <div class="markers">${markers.map((s, i) => {
   const t = s.teams.find((x) => x.rank === 1);
-  return `<a class="marker${s.complete ? '' : ' live'}" data-go href="${toHash('seasons', [s.year])}"><i class="yl"></i>${i === markers.length - 1 ? '<i class="yl end"></i>' : ''}<i class="hash"></i><span class="yr">${s.year}</span><span class="who">${s.complete ? esc(t?.manager) : 'Live'}</span><span class="tm">${s.complete ? esc(t?.name) : 'Season in progress'}</span></a>`;
+  return `<a class="marker${s.complete ? '' : ' live'}" data-go href="${toHash('seasons', [s.year])}"><i class="yl"></i>${i === markers.length - 1 ? '<i class="yl end"></i>' : ''}<i class="hash"></i><span class="yr">${s.year}</span><span class="who">${s.complete ? esc(t?.manager) : s.ahead ? 'Next' : 'Live'}</span><span class="tm">${s.complete ? esc(t?.name) : s.ahead ? 'No finished games yet' : 'Season in progress'}</span></a>`;
 }).join('')}</div>
 <h2>All-time standings</h2>
 ${table([['Manager'], ['Titles', 'r'], ['Record', 'r'], ['Win %', 'r'], ['Points for', 'r'], ['Finals', 'r'], ['Avg finish', 'r', 'asc'], ['Seasons', 'r']],
@@ -654,7 +654,7 @@ function season(year) {
     ${row('Top week', `${esc(a.highScore.manager)} <small>${pts(a.highScore.points)} in Week ${a.highScore.week}</small>`)}
     ${row('Unluckiest', `${esc(a.unluckiest.manager)} <small>${pts(a.unluckiest.pa)} against</small>`)}
     ${row('Luckiest', `${esc(a.luckiest.manager)} <small>${pts(a.luckiest.pa)} against</small>`)}
-  </dl>` : `<p class="note" style="margin-top:0">Season in progress${week ? `, with results through Week ${week}` : ''}. Awards and the playoff bracket come when it ends.</p>`) +
+  </dl>` : `<p class="note" style="margin-top:0">${s.ahead ? 'No finished games yet' : `Season in progress${week ? `, with results through Week ${week}` : ''}`}. Awards and the playoff bracket come when it ends.</p>`) +
   bracket(s.bracket) +
   `<h2>${s.complete ? 'Final standings' : 'Standings'}</h2>` +
   table([[`<span aria-hidden="true">#</span><span class="sr">${s.complete ? 'Finish' : 'Rank'}</span>`, '', 'asc'], ['Manager'], ['Team', 'team'], ['W-L', 'r'], ['PF', 'r'], ['PA', 'r', 'asc']],
@@ -664,9 +664,10 @@ function season(year) {
 $('#p-seasons').innerHTML = `<div class="picker"><h2>Season</h2><select id="yr" aria-label="Season">${options(years)}</select>${copyButton()}</div><div id="season"></div>`;
 $('#yr').onchange = (e) => go('seasons', [e.target.value], { from: 'yr' });
 let seasonShown;
+const newest = D.seasons.findLast((s) => !s.ahead)?.year ?? years[0]; // a season without games yet isn't the one to open on
 views.seasons = {
   set([y]) {
-    const year = sameName(years, y) ?? years[0];
+    const year = sameName(years, y) ?? newest;
     if (year !== seasonShown) { $('#yr').value = year; season(year); seasonShown = year; }
     return y != null && sameName(years, y) ? [year] : [];
   },

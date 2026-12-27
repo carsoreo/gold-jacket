@@ -2,6 +2,10 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+- A new season without a finished game yet says so instead of "Live", and the Seasons tab keeps opening on the season before it.
+
 ## 3.0.0 (2026-12-25)
 
 - Redraft and dynasty leagues work as well as keeper leagues. Sleeper says which kind a league is; `type` in `data/league.json` sets it by hand.
