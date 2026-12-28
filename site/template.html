@@ -150,8 +150,10 @@
   .rest-toggle { display: none; min-height: 44px; padding: 0; background: none; border: 0; color: var(--chalk); font: 800 14px var(--label); letter-spacing: .12em; text-transform: uppercase; text-decoration: underline; text-decoration-color: var(--chalk-3); text-underline-offset: 4px; cursor: pointer; }
   @media (max-width: 699px) { .rest-toggle { display: block; } }
   @media (min-width: 900px) {
-    .rec.pair { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; }
-    .rec.pair > .rh, .rec.pair > .note { grid-column: 1 / -1; }
+    /* One long list runs in two columns, and so does the last of an odd number, which would leave half its row empty */
+    .board > .rec:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .rec.pair, .board > .rec:last-child:nth-child(odd) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; }
+    :is(.rec.pair, .board > .rec:last-child:nth-child(odd)) > :is(.rh, .note) { grid-column: 1 / -1; }
   }
   .po { display: inline-block; margin-left: 6px; font: 800 11px/1.5 var(--label); letter-spacing: .12em; text-transform: uppercase; color: var(--endzone); background: var(--chalk-2); padding: 0 5px; border-radius: 2px; vertical-align: 1px; }
 
@@ -244,11 +246,11 @@
   .matrix th, .matrix td { text-align: center; padding: 0 5px; height: 44px; }
   .matrix th { letter-spacing: .08em; } .matrix thead th { height: 46px; }
   .matrix th:first-child { text-align: left; padding-left: 0; }
+  .matrix th, .duel thead th { white-space: normal; overflow-wrap: break-word; line-height: 1.25; } /* long names take two lines */
   .matrix td { padding: 0; }
   .matrix td.self { background: var(--endzone); }
   .matrix .hi { background: var(--turf-hi); } .matrix th.hi { color: var(--chalk); }
   .matrix button { min-width: 44px; width: 100%; height: 44px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0 6px; }
-  .matrix th, .duel thead th { white-space: normal; overflow-wrap: break-word; line-height: 1.25; } /* long names take two lines */
   .matrix button:focus-visible { outline-offset: -2px; }
   .matrix button span { display: inline-block; padding: 1px 5px; border-radius: 2px; transition: transform .16s var(--ease-out); }
   .matrix button:active span { transform: scale(.94); }
@@ -303,7 +305,7 @@
 <body>
 <a class="skip" href="#content" id="skip">Skip to content</a>
 <header class="endzone"><!--MASTHEAD--><span class="goal"></span></header>
-<noscript><style>main, nav { display: none; }</style><p>This page needs JavaScript to show the league's history. Turn it on for this site and reload.</p></noscript>
+<noscript><style>main, nav { display: none; }</style><p>This page needs JavaScript to show the league’s history. Turn it on for this site and reload.</p></noscript>
 <nav aria-label="Sections"><div class="in" role="tablist" aria-label="Sections" id="tabs"><span class="bar" id="bar"></span></div><button class="more prev" type="button" tabindex="-1" aria-hidden="true"></button><button class="more next" type="button" tabindex="-1" aria-hidden="true"></button></nav>
 <main id="content" class="empty"><div class="col" id="panels"></div></main>
 <footer id="foot"></footer>
@@ -693,7 +695,7 @@ views.seasons = {
 draw.records = () => {
 const R = D.records;
 const streak = (r) => [r.length, esc(r.manager), `${r.from} to ${r.active ? 'now' : r.to}`];
-$('#p-records').innerHTML = `<div class="picker"><h2>Record book</h2><select id="rj" aria-label="Jump to a record"></select></div><p class="note">Every week since ${since}, playoffs included. This week's games count once they're final.</p><div class="board">
+$('#p-records').innerHTML = `<div class="picker"><h2>Record book</h2><select id="rj" aria-label="Jump to a record"></select></div><p class="note">Every week since ${since}, playoffs included. This week’s games count once they’re final.</p><div class="board">
   ${list('Highest scores', R.highScores.map((r) => [pts(r.points), esc(r.manager), when(r)]))}
   ${list('Lowest scores', R.lowScores.map((r) => [pts(r.points), esc(r.manager), when(r)]))}
   ${list('Biggest blowouts', R.blowouts.map((r) => ['+' + pts(r.margin), `${esc(r.winner)} over ${esc(r.loser)}`, when(r)]))}
@@ -716,7 +718,7 @@ draw.managers = () => {
   const others = D.seasons.at(-1).teams.length - 1, beat = Math.ceil(others * 2 / 3);
   const ofLuck = (r) => [signedPts(r.luck), esc(r.manager), `${r.year} · ${plural(r.wins, 'win')}, ${pts(r.expected)} expected`];
   const luck = `<h2>Luck index</h2>${lucky ? callout(signedPts(lucky.luck), `<b>${esc(lucky.manager)}, ${lucky.year}</b>`, `Luckiest season: ${plural(lucky.wins, 'win')} with scores worth ${pts(lucky.expected)}`) : ''}
-  <p class="note">Each week a score is set against every other team's, not just the one on the schedule. ${others > 2 ? `Beating ${beat} of the ${others} other teams is worth ${beat}/${others} of a win. ` : ''}Luck is real wins minus those expected wins, regular season only: above zero means the schedule helped.${D.median ? ' The second game each week, against the league median, doesn’t count here.' : ''}</p>
+  <p class="note">Each week a score is set against every other team’s, not just the one on the schedule. ${others > 2 ? `Beating ${beat} of the ${others} other teams is worth ${beat}/${others} of a win. ` : ''}Luck is real wins minus those expected wins, regular season only: above zero means the schedule helped.${D.median ? ' The second game each week, against the league median, doesn’t count here.' : ''}</p>
   ${!L.managers.length ? '<p class="note">Nothing here yet.</p>' : table([['Manager'], ['Luck', 'r'], ['Wins', 'r'], ['Expected', 'r'], ['Vs everyone', 'r'], ['Win % vs everyone', 'r']], L.managers.map((m, i) => `<tr><td class="name">${esc(m.manager)}</td><td class="r">${flagFirst(i, signedPts(m.luck))}</td><td class="r">${m.wins}</td><td class="r">${pts(m.expected)}</td><td class="r" data-v="${m.allWins}">${rec(m.allWins, m.allGames - m.allWins)}</td><td class="r">${pct(m.allPct)}</td></tr>`), '', [1, 'descending'])}
   <div class="board">
     ${list('Luckiest seasons', L.luckiest.map(ofLuck))}
@@ -724,7 +726,7 @@ draw.managers = () => {
   </div>`;
   const sat = (r) => `${r.year} · Week ${r.week}${r.sat ? ` · sat ${esc(r.sat.name)} (${pts(r.sat.points)})` : ''}`;
   const eff = !A ? '' : `<h2>Manager efficiency</h2>
-  <p class="note">How good each manager's start/sit calls were: the points their starters scored as a share of the best lineup their roster allowed that week. Injured reserve doesn't count, and every week counts, playoffs included.</p>
+  <p class="note">How good each manager’s start/sit calls were: the points their starters scored as a share of the best lineup their roster allowed that week. Injured reserve doesn’t count, and every week counts, playoffs included.</p>
   ${table([['Manager'], ['Efficiency', 'r'], ['Left on bench / wk', 'r', 'asc'], ['Perfect lineups', 'r'], ['Losses the bench wins', 'r', 'asc'], ['Weeks', 'r']], A.managers.map((m, i) => `<tr><td class="name">${esc(m.manager)}</td><td class="r">${flagFirst(i, share(m.pct))}</td><td class="r">${pts(m.leftPerWeek)}</td><td class="r">${m.perfect}</td><td class="r">${m.benchLosses}</td><td class="r">${m.weeks}</td></tr>`), '', [1, 'descending'])}
   <div class="board">
     ${list('Worst start/sit weeks', A.worst.map((r) => [pts(r.left), esc(r.manager), `${sat(r)} · scored ${pts(r.actual)} of ${pts(r.best)}`]), 'Points left on the bench that the best lineup would have scored.')}
@@ -745,7 +747,7 @@ const byManager = (r, word = 'by') => `${esc(r.player ?? r.name)} <span class="d
 draw.players = () => {
   const steal = P.drafts.steals[0];
   const ofPick = (r) => [signed(r.surplus), byManager(r), DYNASTY ? `${r.year} ${r.kind} draft · pick ${draftedAt(r)} · worth ${Math.round(r.points)}, ${Math.round(r.expected)} expected` : `${r.year} · ${range(r)} · ${pts(r.points)} pts`];
-  $('#p-players').innerHTML = `${steal ? `<h2>Biggest steal ever</h2>${callout(signed(steal.surplus), `<b>${esc(steal.player)}</b> <span class="dim">by ${esc(steal.manager)}, ${steal.year}</span>`, DYNASTY ? `Pick ${draftedAt(steal)} in the ${steal.kind} draft: worth ${Math.round(steal.points)}, and that spot is usually worth ${Math.round(steal.expected)}` : `Spots climbed at the position: ${range(steal)}, ${pts(steal.points)} points`)}` : ''}<h2>Players</h2><p class="note">From every team's weekly lineup since ${since}. Points count for the team that had the player that week.${D.platforms.includes('Yahoo') ? " In a few weeks Yahoo hides several players' points, so those games are left out." : ''}</p><div class="board">
+  $('#p-players').innerHTML = `${steal ? `<h2>Biggest steal ever</h2>${callout(signed(steal.surplus), `<b>${esc(steal.player)}</b> <span class="dim">by ${esc(steal.manager)}, ${steal.year}</span>`, DYNASTY ? `Pick ${draftedAt(steal)} in the ${steal.kind} draft: worth ${Math.round(steal.points)}, and that spot is usually worth ${Math.round(steal.expected)}` : `Spots climbed at the position: ${range(steal)}, ${pts(steal.points)} points`)}` : ''}<h2>Players</h2><p class="note">From every team’s weekly lineup since ${since}. Points count for the team that had the player that week.${D.platforms.includes('Yahoo') ? " In a few weeks Yahoo hides several players’ points, so those games are left out." : ''}</p><div class="board">
     ${list('Best player games', P.bestGames.map((r) => [pts(r.points), byManager(r, 'for'), when(r)]), 'Starters only.')}
     ${!P.benchWeeks.length ? '' : list('Most points left on the bench', P.benchWeeks.map((r) => [pts(r.points), esc(r.manager), `${r.year} · Week ${r.week} · ${esc(r.best.name)} had ${pts(r.best.points)}`]), 'One team, one week.')}
     ${!steal ? '' : list('Best draft picks', P.drafts.steals.map(ofPick), DYNASTY ? `Value above what that spot is worth. ${CAREER}` : `Spots climbed at the position, from where the player was claimed${KEEPERS ? ' (keepers go first)' : ''} to where they finished among everyone at it.`)}
@@ -753,7 +755,7 @@ draw.players = () => {
   </div>
   ${!P.drafts.drafters.length ? '' : `<h2>Best drafters</h2><p class="note">${DYNASTY ? 'Average value per draft above what the same spots are worth, startup and rookie drafts alike.' : `Average points per draft above what those draft spots usually score${KEEPERS ? ', keepers left out' : ''}.`} Grades are by season, oldest first.</p>
   ${table([['Manager'], [DYNASTY ? 'Per draft' : 'Per season', 'r'], ['Total', 'r'], ['Best draft'], ['Grades']], P.drafts.drafters.map((d, i) => `<tr><td class="name">${esc(d.manager)}</td><td class="r">${flagFirst(i, signed(d.perSeason))}</td><td class="r">${signed(Math.round(d.value))}</td><td data-v="${d.best.value}">${d.best.year} <span class="dim">(${signed(Math.round(d.best.value))})</span></td><td>${d.grades.split('').join(' ')}</td></tr>`), '', [1, 'descending'])}`}
-  <h2>Each manager's top players</h2><p class="note">Most points in that manager's starting lineup, all seasons.</p>
+  <h2>Each manager’s top players</h2><p class="note">Most points in that manager’s starting lineup, all seasons.</p>
   ${table([['Manager'], ['Top player'], ['Pts', 'r'], ['Second'], ['Pts', 'r'], ['Third'], ['Pts', 'r']], P.mvps.map((m) => `<tr><td class="name">${esc(m.manager)}</td>${[0, 1, 2].map((i) => m.players[i] ? `<td>${esc(m.players[i].name)}</td><td class="r">${pts(m.players[i].points)}</td>` : '<td></td><td></td>').join('')}</tr>`))}`;
 };
 
@@ -778,15 +780,15 @@ draw.trades = () => {
   const PV = picksTraded ? T.pickValues?.rounds : null, flat = PV ? PV.findIndex((r) => r[0] - PV.at(-1).at(-1) <= 1) : 0, last = flat < 0 ? PV.length - 1 : flat; // from here on, rounds are worth about the same
   const howPlayers = DYNASTY ? `A player counts for everything he has scored since the trade${T.valuesDate ? ', plus what the dynasty market says today about the rest of his career' : ''}.` : `A player counts for the rest of that season${T.keepers ? ', then for every season someone keeps him, above what an ordinary keeper gives' : ''}. Anything still to come is an estimate.`;
   $('#p-trades').innerHTML = `<h2>Trades</h2><p class="note">${PV
-    ? `Each side is graded on what it got: players and draft picks, in points above what a free agent would have scored. ${howPlayers} A pick counts for what ${DYNASTY ? 'the market pays for that spot' : 'picks at that spot have been worth here'}, whoever it turned into. An A means winning by more than the usual gap; a C on both sides means nobody won.${DYNASTY ? '' : " Trades of only picks aren't graded."}`
-    : `Each side is graded on its new players, in points above what a free agent would have scored. ${howPlayers}${!picksTraded ? ' An A means winning by more than the usual gap; a C on both sides means nobody won.' : DYNASTY ? " Draft picks aren't counted: the dynasty values couldn't be downloaded." : " Draft picks aren't counted: there aren't enough drafts yet to say what one is worth."}`}${T.valuesDate ? ` Market values are DynastyProcess's of ${new Date(`${T.valuesDate}T12:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}.` : ''}</p>
+    ? `Each side is graded on what it got: players and draft picks, in points above what a free agent would have scored. ${howPlayers} A pick counts for what ${DYNASTY ? 'the market pays for that spot' : 'picks at that spot have been worth here'}, whoever it turned into. An A means winning by more than the usual gap; a C on both sides means nobody won.${DYNASTY ? '' : " Trades of only picks aren’t graded."}`
+    : `Each side is graded on its new players, in points above what a free agent would have scored. ${howPlayers}${!picksTraded ? ' An A means winning by more than the usual gap; a C on both sides means nobody won.' : DYNASTY ? " Draft picks aren’t counted: the dynasty values couldn’t be downloaded." : " Draft picks aren’t counted: there aren’t enough drafts yet to say what one is worth."}`}${T.valuesDate ? ` Market values are DynastyProcess’s of ${new Date(`${T.valuesDate}T12:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}.` : ''}</p>
   ${list('Most lopsided trades', T.lopsided.map((t) => { const w = t.sides[t.winner], l = t.sides[1 - t.winner]; return ['+' + whole(t.margin), `${esc(w.manager)} <span class="dim">over ${esc(l.manager)}</span>`, `${t.year} · ${plus(w)} for ${plus(l)}`]; }), 'Value gained over the other side.', 'pair')}
   <div class="beside"><div><h2>Trade records</h2><p class="note">Graded trades won, lost and even, and the value gained or lost in them. The grade is for value gained per trade, against the other managers.</p>
   ${table([['Manager'], ['Grade', 'r'], ['Trades', 'r'], ['Record', 'r'], ['Net', 'r']], T.managers.map((m, i) => `<tr><td class="name">${esc(m.manager)}</td><td class="r grade" data-v="${m.grade ? 'FDCBA'.indexOf(m.grade) : ''}">${m.grade ?? none}</td><td class="r">${m.trades}</td><td class="r" data-v="${m.wins - m.losses}">${rec(m.wins, m.losses, m.even)}</td><td class="r" data-v="${m.net}">${flagFirst(i, signedWhole(m.net))}</td></tr>`), '', [4, 'descending'])}</div>
   <div>${PV ? `<h2>What a pick is worth</h2><p class="note">In the ${T.pickValues.year} ${DYNASTY ? 'rookie draft, by the dynasty market' : 'draft, from what picks have given in this league'}. ${T.pickValues.kept ? `${T.pickValues.kept} players will be kept, so round 1 starts after them. ` : ''}Early, mid and late follow the standings, worst team first.</p>
   ${table([['Round'], ['Early', 'r'], ['Mid', 'r'], ['Late', 'r']], PV.slice(0, last + 1).map((r, i) => `<tr><td class="name">${ord(i + 1)}${i === last && last < PV.length - 1 ? ' and later' : ''}</td>${r.map((v) => `<td class="r">${v}</td>`).join('')}</tr>`))}` : ''}<h2>Favorite trade partners</h2>
   ${table([['Managers'], ['Trades', 'r']], T.partners.map((p) => `<tr><td class="name">${esc(p.pair)}</td><td class="r">${p.trades}</td></tr>`))}</div></div>
-  <div class="picker" id="every-trade"><h2>Every trade</h2><select id="ty" aria-label="Trade season">${options(tradeYears)}</select>${copyButton()}</div><p class="note">What each side got and what it's worth.${picksTraded ? ' A pick already used shows its place in the draft and the player it became.' : ''} Winner in bold.</p><div id="tradelist"></div>`;
+  <div class="picker" id="every-trade"><h2>Every trade</h2><select id="ty" aria-label="Trade season">${options(tradeYears)}</select>${copyButton()}</div><p class="note">What each side got and what it’s worth.${picksTraded ? ' A pick already used shows its place in the draft and the player it became.' : ''} Winner in bold.</p><div id="tradelist"></div>`;
   let tradesShown;
   $('#ty').onchange = (e) => go('trades', [e.target.value], { from: 'ty' });
   views.trades = {
@@ -809,7 +811,7 @@ const W = D.waivers;
 draw.waivers = () => {
   const top = W.pickups[0];
   $('#p-waivers').innerHTML = `<h2>Waiver wire</h2>${top ? callout(Math.round(top.points), `<b>${esc(top.name)}</b> <span class="dim">by ${esc(top.manager)}, ${top.year}</span>`, `Best pickup ever: ${pts(top.points)} points started after a Week ${top.week} add`) : ''}
-  <p class="note">Every add and drop since ${since}. A pickup is worth the points the player scored in that manager's starting lineup after the add, for the rest of that season.</p>
+  <p class="note">Every add and drop since ${since}. A pickup is worth the points the player scored in that manager’s starting lineup after the add, for the rest of that season.</p>
   ${table([['Manager'], ['Pickup pts', 'r'], ['Moves', 'r'], ['Pickups', 'r'], ['Pts per pickup', 'r'], ['Best pickup']], W.managers.map((m, i) => `<tr><td class="name">${esc(m.manager)}</td><td class="r">${flagFirst(i, pts(m.points))}</td><td class="r">${m.moves}</td><td class="r">${m.adds}</td><td class="r">${pts(m.adds ? m.points / m.adds : 0)}</td><td data-v="${m.best?.points ?? ''}">${m.best ? `${esc(m.best.name)} <span class="dim">${m.best.year} · ${pts(m.best.points)}</span>` : none}</td></tr>`), '', [1, 'descending'])}
   <div class="board">
     ${list('Best pickups', W.pickups.map((r) => [pts(r.points), byManager(r), `${r.year} · added Week ${r.week}${r.pos ? ` · ${esc(r.pos)}` : ''}`]), 'Points started for the manager who added the player.')}
@@ -832,7 +834,7 @@ const groups = D.rivalryGroups.map((B) => {
     table([['Season'], ['Winner'], ...B.names.map((n) => [esc(n), 'r'])], B.seasons.toReversed().map((s) => `<tr><td>${s.year}</td><td class="name">${winner(s)}</td>${s.rows.map((r, i) => `<td class="r${B.names[i] === s.leader ? ' w' : ''}">${cell(r)}</td>`).join('')}</tr>`));
 }).join('');
 $('#p-rivals').innerHTML = `<div class="picker" id="duel"><h2>Head to head</h2>${copyButton()}</div><div class="vs"><select id="ra" aria-label="First manager">${options(names)}</select><span>VS</span><select id="rb" aria-label="Second manager">${options(names)}</select></div><div id="rv"></div>${groups}
-<h2>Every matchup</h2><p class="note">Row manager's record against the column manager, playoffs included. Press a record to see the games.</p>
+<h2>Every matchup</h2><p class="note">Row manager’s record against the column manager, playoffs included. Press a record to see the games.</p>
 ${table([[''], ...names.map((n) => [esc(n)])], names.map((a) => `<tr><th scope="row">${esc(a)}</th>${names.map((b) => {
   const r = D.rivalries[`${a}|${b}`];
   if (a === b) return '<td class="self"></td>';
@@ -909,7 +911,7 @@ function managerDraft(s, g, who) {
   const team = g?.teams.find((t) => t.manager === who);
   const byPick = Object.fromEntries((g?.picks ?? []).map((p) => [p.overall, p]));
   const best = Math.max(...mine.map(([, n]) => byPick[n]).filter((p) => p && !p.keeper).map((p) => p.value));
-  const head = team ? callout(team.grade, `<b>${esc(who)}'s ${s.year} draft</b>`, `${worthPts(Math.abs(team.value))} points ${team.value < 0 ? 'below' : 'above'} expected, ${worthPts(team.points)} in all${KEEPERS ? ', keepers left out' : ''}`) : `<h2>${esc(who)}'s ${s.year} draft</h2>`;
+  const head = team ? callout(team.grade, `<b>${esc(who)}’s ${s.year} draft</b>`, `${worthPts(Math.abs(team.value))} points ${team.value < 0 ? 'below' : 'above'} expected, ${worthPts(team.points)} in all${KEEPERS ? ', keepers left out' : ''}`) : `<h2>${esc(who)}’s ${s.year} draft</h2>`;
   const rows = mine.map(([d, n]) => {
     const p = byPick[n], real = p && !p.keeper;
     const graded = !g ? '' : `<td class="r" data-v="${real ? p.value : ''}">${!p ? '' : p.keeper ? '<span class="dim">kept</span>' : p.value === best ? flag(signedWorth(p.value)) : signedWorth(p.value)}</td><td class="r">${p ? worthPts(p.points) : ''}</td><td class="r">${real ? worthPts(p.expected) : ''}</td><td>${p?.pos && p.pos !== 'UNK' ? esc(p.pos) : ''}</td>`;
@@ -917,7 +919,7 @@ function managerDraft(s, g, who) {
   });
   const also = (s.rookies ?? []).filter((d) => d[3] === who).map((d) => `${esc(d[2])} (${d[0]}.${String(d[1]).padStart(2, '0')})`);
   return head + (also.length ? `<p class="note">In the rookie draft: ${andList(also)}.</p>` : '') + table([['Player'], ['Round', 'r', 'asc'], ...(g ? [['Value', 'r'], [DYNASTY ? 'Worth' : 'Pts', 'r'], ['Expected', 'r'], ['Pos']] : []), ['Overall', 'r', 'asc']], rows, 'picks', [1, 'ascending']) +
-    `<p class="note">${!g ? s.complete ? '' : 'Points and grades come once the season is over.' : DYNASTY ? `${CAREER} Expected is what that spot in this draft is usually worth.` : `Expected is what picks at that spot at that position have scored in this league, on average.${KEEPERS ? " Keepers aren't graded." : ''}`}</p>`;
+    `<p class="note">${!g ? s.complete ? '' : 'Points and grades come once the season is over.' : DYNASTY ? `${CAREER} Expected is what that spot in this draft is usually worth.` : `Expected is what picks at that spot at that position have scored in this league, on average.${KEEPERS ? " Keepers aren’t graded." : ''}`}</p>`;
 }
 // A rookie draft held beside a dynasty's startup: its picks, round by round.
 const plainBoard = (picks) => table([['Rd'], ...Array.from({ length: Math.max(...picks.map((d) => d[1])) }, (_, i) => [`Pick ${i + 1}`])],
@@ -925,12 +927,12 @@ const plainBoard = (picks) => table([['Rd'], ...Array.from({ length: Math.max(..
 function draft(year, who) {
   const s = D.seasons.find((x) => x.year === year), g = P?.drafts.bySeason[year];
   if (!s.draft.length) { $('#draft').innerHTML = '<p class="note">No draft results for this season.</p>'; return; }
-  if (who) { $('#draft').innerHTML = managerDraft(s, g, who); settle($('#draft'), `${who}'s ${year} draft`); return; }
+  if (who) { $('#draft').innerHTML = managerDraft(s, g, who); settle($('#draft'), `${who}’s ${year} draft`); return; }
   const rounds = Math.max(...s.draft.map((d) => d[0])), perRound = Math.max(...Array.from({ length: rounds }, (_, r) => s.draft.filter((d) => d[0] === r + 1).length));
   const kept = (d, n) => g ? g.keepers.includes(n) : d[4];
   const anyKept = s.draft.some((d, i) => kept(d, i + 1));
   const ofPick = (r) => [signed(r.surplus), byManager(r), DYNASTY ? `pick ${draftedAt(r)} · worth ${Math.round(r.points)}, ${Math.round(r.expected)} expected` : range(r)];
-  const grades = g ? `<h2>Draft grades</h2><p class="note">${DYNASTY ? `What each manager's picks are worth above what those spots usually are, added up. ${CAREER}` : `Points each manager's picks scored above what those draft spots usually score in this league, added up. Graded against every draft since ${since}.${KEEPERS ? " Keepers don't count." : ''}`}</p><dl class="awards grades">${g.teams.map((t, i) => `<div class="award${i === 0 ? ' top' : ''}"><dt>${t.grade}</dt><dd><button type="button" class="link" data-who="${esc(t.manager)}">${esc(t.manager)}</button> <small>${signedWorth(t.value)} pts</small></dd></div>`).join('')}</dl>
+  const grades = g ? `<h2>Draft grades</h2><p class="note">${DYNASTY ? `What each manager’s picks are worth above what those spots usually are, added up. ${CAREER}` : `Points each manager’s picks scored above what those draft spots usually score in this league, added up. Graded against every draft since ${since}.${KEEPERS ? " Keepers don’t count." : ''}`}</p><dl class="awards grades">${g.teams.map((t, i) => `<div class="award${i === 0 ? ' top' : ''}"><dt>${t.grade}</dt><dd><button type="button" class="link" data-who="${esc(t.manager)}">${esc(t.manager)}</button> <small>${signedWorth(t.value)} pts</small></dd></div>`).join('')}</dl>
     <div class="board">${list('Best value', g.steals.map(ofPick), DYNASTY ? 'Value above what the spot is worth.' : 'Spots climbed at the position.', '', false)}${list('Worst value', g.busts.map(ofPick), DYNASTY ? 'Value below what the spot is worth.' : 'Rounds 1 to 3: spots dropped at the position.', '', false)}</div>` : '';
   const bids = s.auction ? '<p class="note">An auction, so players are in order of price.</p>' : '';
   const rookies = !s.rookies ? '' : `<h2>Rookie draft board</h2>` + plainBoard(s.rookies);
@@ -953,7 +955,7 @@ views.drafts = {
     }
     return y != null && sameName(years, y) ? [year, who].filter((x) => x != null) : [];
   },
-  full: () => [$('#dy').value, $('#dm').value].filter(Boolean), title: ([y, m]) => m ? `${m}'s ${y} draft` : `${y} draft`,
+  full: () => [$('#dy').value, $('#dm').value].filter(Boolean), title: ([y, m]) => m ? `${m}’s ${y} draft` : `${y} draft`,
   react: () => enter($('#draft'), { ms: 150 }),
 };
 $('#dy').onchange = () => go('drafts', [$('#dy').value, $('#dm').value].filter(Boolean), { from: 'dy' });

@@ -7,7 +7,9 @@ Versions follow [semantic versioning](https://semver.org).
 - A new season without a finished game yet says so instead of "Live", and the Seasons tab keeps opening on the season before it. The Drafts tab does the same until the new season has drafted.
 - Sleeper: a trade or pickup in the December or January before a season counts from its first week. It used to count as one from the season's last weeks, so what the players then scored was left out.
 - Windows high contrast mode shows the open tab, the sorted column, the yard lines and the highlighted values.
-- Long names no longer run off the page: a long word in the league's name on a wide screen, and long manager and team names on a phone.
+- Long names no longer run off the page: a long word in the league's name on a wide screen, and long manager and team names on a phone. On the champions strip and in the rivalry tables they break between words, not inside them.
+- Moving by keyboard, the season and record menus and the Copy link buttons no longer hide under the tab rail.
+- On a wide screen the last record list runs in two columns instead of leaving half its row empty.
 - A league without a finished game says "Nothing here yet" under each record, instead of empty headings and a highlighted .000.
 
 ## 3.0.0 (2026-12-25)
