@@ -88,7 +88,8 @@
   .marker .yr { display: block; font: 400 44px/1 var(--stencil); }
   .marker .who { display: block; margin-top: 8px; font: 800 17px/1.25 var(--label); letter-spacing: .1em; text-transform: uppercase; color: var(--flag); }
   .marker .tm { display: block; font-size: 13px; color: var(--chalk-2); line-height: 1.3; }
-  .marker :is(.who, .tm) { max-width: 150px; overflow-wrap: break-word; } /* a long name widens its marker before it is split */
+  .marker :is(.who, .tm) { overflow-wrap: break-word; } /* a long name widens its marker, not splits */
+  .marker .cut { display: inline-block; min-width: 150px; max-width: 100%; vertical-align: top; overflow-wrap: anywhere; } /* only a word too long for that breaks, and only when there is no room for it */
   .marker.live .yr { color: var(--chalk-3); }
   .marker.live .who { color: var(--chalk-2); }
   @media (max-width: 480px) { .marker { flex-basis: 104px; padding-inline: 10px; } .marker .yr { font-size: clamp(32px, 9vw, 44px); } }
@@ -634,10 +635,11 @@ document.addEventListener('click', async (e) => {
 draw.hall = () => {
 const leader = D.managers.reduce((a, b) => (b.winPct > a.winPct ? b : a), { winPct: 0 }); // nobody before the first win
 const markers = [...(live ? [live] : []), ...done.toReversed()];
+const words = (s) => String(s ?? '').split(/(?<=[\s-])/).map((w) => w.trim().length > 20 ? `<span class="cut">${esc(w)}</span>` : esc(w)).join('');
 $('#p-hall').innerHTML = `<h2>Champions</h2>
 <div class="markers">${markers.map((s, i) => {
   const t = s.teams.find((x) => x.rank === 1);
-  return `<a class="marker${s.complete ? '' : ' live'}" data-go href="${toHash('seasons', [s.year])}"><i class="yl"></i>${i === markers.length - 1 ? '<i class="yl end"></i>' : ''}<i class="hash"></i><span class="yr">${s.year}</span><span class="who">${s.complete ? esc(t?.manager) : s.ahead ? 'Next' : 'Live'}</span><span class="tm">${s.complete ? esc(t?.name) : s.ahead ? 'No finished games yet' : 'Season in progress'}</span></a>`;
+  return `<a class="marker${s.complete ? '' : ' live'}" data-go href="${toHash('seasons', [s.year])}"><i class="yl"></i>${i === markers.length - 1 ? '<i class="yl end"></i>' : ''}<i class="hash"></i><span class="yr">${s.year}</span><span class="who">${s.complete ? words(t?.manager) : s.ahead ? 'Next' : 'Live'}</span><span class="tm">${s.complete ? words(t?.name) : s.ahead ? 'No finished games yet' : 'Season in progress'}</span></a>`;
 }).join('')}</div>
 <h2>All-time standings</h2>
 ${table([['Manager'], ['Titles', 'r'], ['Record', 'r'], ['Win %', 'r'], ['Points for', 'r'], ['Finals', 'r'], ['Avg finish', 'r', 'asc'], ['Seasons', 'r']],

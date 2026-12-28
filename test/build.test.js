@@ -76,6 +76,15 @@ test("a list with nothing in it says so, and nobody leads before the first win",
   assert.equal(vm.runInNewContext(`${run('leader')}; leader.manager`, { D: { managers: [{ manager: 'Ann', winPct: 0 }] } }), undefined);
 });
 
+test('on the champions strip only a word of more than 20 letters may break, and names stay escaped', () => {
+  const { html } = build({ 'yahoo-history.json': [season(2025, 3)] });
+  const words = vm.runInNewContext(`${html.match(/const esc = .*\n/)[0]}${html.match(/const words = .*\n/)[0]}; words`, {});
+  assert.equal(words('Featherstonehaugh Fitzgerald-Montgomery'), 'Featherstonehaugh Fitzgerald-Montgomery');
+  assert.equal(words('Jo xX_TouchdownMachine2026_Xx'), 'Jo <span class="cut">xX_TouchdownMachine2026_Xx</span>');
+  assert.equal(words('<b>'), '&#60;b&#62;');
+  assert.equal(words(undefined), '');
+});
+
 test('LEAGUE_NAME overrides the name, and a league with no data fails clearly', () => {
   assert.equal(build({ 'yahoo-history.json': [season(2025, 3)] }, { LEAGUE_NAME: 'Override' }).data.league, 'Override');
   assert.throws(() => build({}), /No league data/);
