@@ -938,9 +938,10 @@ $('#p-drafts').innerHTML = `<div class="picker two"><h2>Draft</h2><select id="dy
 // The manager list follows the season, since managers change.
 const drafters = (year) => [...new Set(D.seasons.find((x) => x.year === year).draft.map((d) => d[3]).filter(Boolean))].toSorted(az);
 let drafted;
+const newestDraft = D.seasons.findLast((s) => s.draft.length)?.year ?? years[0]; // a new season is here months before its draft
 views.drafts = {
   set([y, m]) {
-    const year = sameName(years, y) ?? years[0], who = m == null ? undefined : sameName(drafters(year), m), key = JSON.stringify([year, who]);
+    const year = sameName(years, y) ?? newestDraft, who = m == null ? undefined : sameName(drafters(year), m), key = JSON.stringify([year, who]);
     if (key !== drafted) {
       drafted = key; $('#dy').value = year;
       $('#dm').innerHTML = `<option value="">Big Board</option>${options(drafters(year), who)}`;

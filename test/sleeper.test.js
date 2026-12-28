@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { toSeason, toLineups, toTrades, toMoves, lastWeek } from '../src/sleeper.js';
+import { weekOf } from '../src/trades.js';
 import { buildHistory } from '../src/history.js';
 import { playerStats } from '../src/players.js';
 
@@ -47,6 +48,13 @@ test('a Sleeper season converts to the history format', () => {
 test('Sleeper lineups use the league roster slots; defenses go by nickname', () => {
   const [row] = toLineups({ league, matchups }, players);
   assert.deepEqual(row, { w: 1, t: 1, p: [['30', 'Josh Allen', 'QB', 30], ['10', 'Bijan Robinson', 'RB', 40], ['20', 'Puka Nacua', 'FLEX', 45.5], ['NE', 'Patriots', 'DEF', 5]] });
+});
+
+test("a move in the winter before a season counts from its first week, not from the season's last weeks", () => {
+  const at = (...utc) => toMoves({ league: { season: '2027', settings: { type: 2 } }, transactions: { 1: [{ type: 'free_agent', status: 'complete', status_updated: Date.UTC(...utc), roster_ids: [1], adds: { 10: 1 } }] } }, players)[0].date;
+  const dates = [at(2026, 11, 28, 17), at(2027, 0, 20, 17), at(2027, 7, 20, 16), at(2027, 11, 28, 17), at(2028, 0, 1, 3), at(2028, 0, 3, 17)];
+  assert.deepEqual(dates.map((d) => d.split(',')[0]), ['Dec 28 2026', 'Jan 20 2027', 'Aug 20', 'Dec 28', 'Dec 31', 'Jan 3']);
+  assert.deepEqual(dates.map((d) => weekOf(2027, d)), [1, 1, 1, 17, 17, 17]);
 });
 
 test('Sleeper trades list players and picks for each side', () => {

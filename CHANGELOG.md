@@ -4,7 +4,8 @@ Versions follow [semantic versioning](https://semver.org).
 
 ## Unreleased
 
-- A new season without a finished game yet says so instead of "Live", and the Seasons tab keeps opening on the season before it.
+- A new season without a finished game yet says so instead of "Live", and the Seasons tab keeps opening on the season before it. The Drafts tab does the same until the new season has drafted.
+- Sleeper: a trade or pickup in the December or January before a season counts from its first week. It used to count as one from the season's last weeks, so what the players then scored was left out.
 - Windows high contrast mode shows the open tab, the sorted column, the yard lines and the highlighted values.
 - Long names no longer run off the page: a long word in the league's name on a wide screen, and long manager and team names on a phone.
 - A league without a finished game says "Nothing here yet" under each record, instead of empty headings and a highlighted .000.

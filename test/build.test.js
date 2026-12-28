@@ -49,6 +49,14 @@ test('the build writes one page with the league data and a script that parses', 
   for (const [, code] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new vm.Script(code));
 });
 
+test("the Drafts tab opens on the newest season that has drafted, not on the empty one after it", () => {
+  const { html, data } = build({ 'yahoo-history.json': [season(2025, 3), { ...season(2026, 0), draft: [] }] });
+  const opensOn = (D) => vm.runInNewContext(html.match(/const newestDraft = (.*?); \/\//)[1], { D, years: [2026, 2025] });
+  assert.equal(opensOn(data), 2025);
+  assert.equal(opensOn({ seasons: data.seasons.map((s) => ({ ...s, draft: [] })) }), 2026); // nobody has drafted yet
+  assert.match(html, /sameName\(years, y\) \?\? newestDraft/);
+});
+
 test("a season without a finished game yet isn't called live, and the Seasons tab opens on the one before", () => {
   const { html, data } = build({ 'yahoo-history.json': [season(2025, 3), season(2026, 0)] });
   assert.deepEqual(data.seasons.map((s) => s.ahead), [undefined, true]);

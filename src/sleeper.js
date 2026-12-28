@@ -92,14 +92,16 @@ export function toLineups({ league, matchups }, players) {
   return out;
 }
 
+const YEAR = new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone: 'America/New_York' });
 const DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' });
 
-// When something happened, as Yahoo writes it. After the season in its old league (from February on) a date says its
-// year ("Mar 3 2028, 9:00 am"): without one, it would be before the season.
+// When something happened, as Yahoo writes it. Without a year, January is the season's tail and every other month is in the
+// season's own year (see weekOf). Any other time says its year: after the season in its old league ("Mar 3 2028, 9:00 am"),
+// or before it in the new one, which Sleeper opens in December ("Jan 20 2027, 9:00 am").
 function dateOf(ms, league) {
   const d = new Date(ms), text = DATE.format(d).replace(' AM', ' am').replace(' PM', ' pm');
-  const after = league && d.getUTCMonth() > 0 && d.getUTCFullYear() > Number(league.season);
-  return after ? text.replace(',', ` ${d.getUTCFullYear()},`) : text;
+  const year = Number(YEAR.format(d)), season = Number(league?.season);
+  return season && year !== (text.startsWith('Jan ') ? season + 1 : season) ? text.replace(',', ` ${year},`) : text;
 }
 
 // Adds and drops in the Yahoo collector's shape, oldest first: [{ date, team, adds: [[name, pos, 'waivers' | 'freeagents']],
